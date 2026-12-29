@@ -496,6 +496,45 @@ class OsintReport(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True, nullable=False)
 
 
+class Vulnerability(Base):
+    """Tenant-isolated Vulnerability Register with automatic classification, prioritization & Nerdix remediation."""
+
+    __tablename__ = "vulnerabilities"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    audit_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("audit_projects.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    created_by_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(220), nullable=False)
+    asset_name: Mapped[str] = mapped_column(String(160), default="Sistema Corporativo", nullable=False)
+    cve_id: Mapped[str] = mapped_column(String(40), default="", nullable=False)
+    category: Mapped[str] = mapped_column(String(48), default="servidor_config", nullable=False)
+    severity: Mapped[str] = mapped_column(String(20), default="high", nullable=False)  # critical | high | medium | low
+    cvss_score: Mapped[int] = mapped_column(Integer, default=75, nullable=False)  # stored as x10 (e.g. 75 => 7.5)
+    exploitability: Mapped[str] = mapped_column(String(20), default="medium", nullable=False)  # high | medium | low
+    business_impact: Mapped[str] = mapped_column(String(20), default="high", nullable=False)  # high | medium | low
+    priority_score: Mapped[int] = mapped_column(Integer, default=75, nullable=False)  # 0..100
+    priority_rank: Mapped[str] = mapped_column(String(32), default="P2 - Alta (7 días)", nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(24), default="open", nullable=False
+    )  # open | in_progress | mitigated | resolved | accepted_risk
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    remediation_plan: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    responsible: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    due_date: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    mapped_controls_csv: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    source: Mapped[str] = mapped_column(String(32), default="manual", nullable=False)
+    provider_used: Mapped[str] = mapped_column(String(64), default="nerdix-vuln-engine", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
 class AuditLog(Base):
     """Immutable tenant-isolated security & compliance activity log."""
 

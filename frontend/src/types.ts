@@ -616,3 +616,50 @@ export interface OsintReport {
   mapped_controls: string[];
   created_at: string;
 }
+
+export type VulnStatus = 'open' | 'in_progress' | 'mitigated' | 'resolved' | 'accepted_risk';
+export type VulnCategory =
+  | 'red_y_puertos'
+  | 'servidor_config'
+  | 'aplicacion_web'
+  | 'sistema_operativo'
+  | 'correo_phishing'
+  | 'privacidad_datos'
+  | 'acceso_identidad'
+  | 'movil_mdm';
+
+export interface VulnerabilityItem {
+  id: string;
+  audit_id: string | null;
+  title: string;
+  asset_name: string;
+  cve_id: string;
+  category: VulnCategory;
+  category_label: string;
+  severity: 'critical' | 'high' | 'medium' | 'low';
+  cvss_score: number;
+  exploitability: 'high' | 'medium' | 'low';
+  business_impact: 'high' | 'medium' | 'low';
+  priority_score: number;
+  priority_rank: string;
+  status: VulnStatus;
+  description: string;
+  remediation_plan: string;
+  responsible: string;
+  due_date: string;
+  mapped_controls: string[];
+  source: string;
+  provider_used: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VulnerabilityListResponse {
+  summary: {
+    total: number;
+    open_or_in_progress: number;
+    urgent_p1_open: number;
+    resolved_or_mitigated: number;
+  };
+  items: VulnerabilityItem[];
+}

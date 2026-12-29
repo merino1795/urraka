@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Bug,
   Building2,
   ClipboardCheck,
   Crown,
@@ -33,6 +34,7 @@ import { PlatformAdminTab } from './components/PlatformAdminTab';
 import { QuestionnaireTab } from './components/QuestionnaireTab';
 import { SaaSWorkspaceTab } from './components/SaaSWorkspaceTab';
 import { SecurityShieldTab } from './components/SecurityShieldTab';
+import { VulnerabilityManagerTab } from './components/VulnerabilityManagerTab';
 import type {
   AuditControl,
   AuditProject,
@@ -43,7 +45,7 @@ import type {
   UserAIConfig,
 } from './types';
 
-type ActiveTab = 'questionnaire' | 'controls' | 'analyzer' | 'shield' | 'osint' | 'reports' | 'saas' | 'platform_admin';
+type ActiveTab = 'questionnaire' | 'controls' | 'analyzer' | 'shield' | 'osint' | 'vulns' | 'reports' | 'saas' | 'platform_admin';
 
 const CLIENT_ROLE_LABEL: Record<string, string> = {
   owner: 'Cliente · Responsable',
@@ -592,7 +594,8 @@ export function App() {
               { id: 'analyzer' as const, label: '3. Leer Archivos Grandes', icon: FileSearch },
               { id: 'shield' as const, label: '4. Correos, Red y Servidores', icon: Radar },
               { id: 'osint' as const, label: '5. Investigar Dominio (OSINT)', icon: Globe },
-              { id: 'reports' as const, label: '6. Descargar Informe', icon: FileText },
+              { id: 'vulns' as const, label: '6. Vulnerabilidades', icon: Bug },
+              { id: 'reports' as const, label: '7. Descargar Informe', icon: FileText },
               { id: 'saas' as const, label: 'Plan, Privacidad y Equipo', icon: Building2 },
             ].map((t) => (
               <button
@@ -614,7 +617,7 @@ export function App() {
         </div>
 
         {/* Empty state when no audits */}
-        {!selectedAudit && activeTab !== 'saas' && activeTab !== 'shield' && activeTab !== 'osint' && activeTab !== 'platform_admin' ? (
+        {!selectedAudit && activeTab !== 'saas' && activeTab !== 'shield' && activeTab !== 'osint' && activeTab !== 'vulns' && activeTab !== 'platform_admin' ? (
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-12 text-center space-y-4">
             <ShieldCheck className="w-12 h-12 text-cyan-400 mx-auto" />
             <h2 className="text-xl font-bold text-white">Crea tu primera auditoría normativa</h2>
@@ -634,7 +637,7 @@ export function App() {
         ) : (
           <>
             {/* KPI Bar when an audit is selected */}
-            {selectedAudit && activeTab !== 'saas' && activeTab !== 'shield' && activeTab !== 'osint' && activeTab !== 'platform_admin' && (
+            {selectedAudit && activeTab !== 'saas' && activeTab !== 'shield' && activeTab !== 'osint' && activeTab !== 'vulns' && activeTab !== 'platform_admin' && (
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                 <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
                   <div className="text-[11px] text-slate-400">Nivel de Cumplimiento</div>
@@ -802,6 +805,14 @@ export function App() {
             {/* TAB 2C: PASSIVE OSINT PUBLIC DOMAIN ASSISTANT */}
             {activeTab === 'osint' && (
               <OsintDomainTab
+                auditId={selectedAudit?.id || null}
+                readOnly={readOnly}
+              />
+            )}
+
+            {/* TAB 2D: VULNERABILITY MANAGER */}
+            {activeTab === 'vulns' && (
+              <VulnerabilityManagerTab
                 auditId={selectedAudit?.id || null}
                 readOnly={readOnly}
               />

@@ -31,6 +31,7 @@ from app.routers import (
     support,
     tech_audit,
     tenant,
+    vulnerabilities,
 )
 from app.seed_frameworks import seed_frameworks
 
@@ -159,6 +160,7 @@ def create_app() -> FastAPI:
     app.include_router(email_shield.router)
     app.include_router(tech_audit.router)
     app.include_router(osint.router)
+    app.include_router(vulnerabilities.router)
     app.include_router(support.router)
     app.include_router(audit_logs.router)
 

@@ -36,6 +36,10 @@ import type {
   TokenPair,
   User,
   UserAIConfig,
+  VulnCategory,
+  VulnStatus,
+  VulnerabilityItem,
+  VulnerabilityListResponse,
 } from './types';
 
 export async function sha256File(file: File): Promise<string> {
@@ -604,6 +608,57 @@ export const api = {
     }),
   cancelSubscription: () =>
     jsonRequest<{ canceled: boolean; tenant: Tenant }>('/api/v1/billing/cancel', { method: 'POST' }),
+
+  // Vulnerability Manager (Register, Classify, Prioritize & Nerdix Remediation)
+  listVulnerabilities: (params?: { status?: string; severity?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.status && params.status !== 'all') qs.set('status_filter', params.status);
+    if (params?.severity && params.severity !== 'all') qs.set('severity_filter', params.severity);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return jsonRequest<VulnerabilityListResponse>(`/api/v1/vulnerabilities${suffix}`);
+  },
+  createVulnerability: (body: {
+    title: string;
+    asset_name: string;
+    cve_id?: string;
+    category: VulnCategory;
+    severity: 'critical' | 'high' | 'medium' | 'low';
+    cvss_score?: number | null;
+    exploitability: 'high' | 'medium' | 'low';
+    business_impact: 'high' | 'medium' | 'low';
+    description?: string;
+    remediation_plan?: string;
+    responsible?: string;
+    due_date?: string;
+    audit_id?: string | null;
+  }) => jsonRequest<VulnerabilityItem>('/api/v1/vulnerabilities', { method: 'POST', body: JSON.stringify(body) }),
+  updateVulnerability: (
+    vulnId: string,
+    body: Partial<{
+      status: VulnStatus;
+      severity: 'critical' | 'high' | 'medium' | 'low';
+      responsible: string;
+      remediation_plan: string;
+      due_date: string;
+    }>
+  ) => jsonRequest<VulnerabilityItem>(`/api/v1/vulnerabilities/${vulnId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  proposeVulnerabilityFix: (vulnId: string) =>
+    jsonRequest<VulnerabilityItem>(`/api/v1/vulnerabilities/${vulnId}/propose-fix`, { method: 'POST' }),
+  deleteVulnerability: (vulnId: string) =>
+    jsonRequest<void>(`/api/v1/vulnerabilities/${vulnId}`, { method: 'DELETE' }),
+  async downloadVulnerabilitiesMarkdown() {
+    const res = await rawRequest('/api/v1/vulnerabilities/export/markdown');
+    if (!res.ok) throw new Error('No se pudo exportar el plan de vulnerabilidades.');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Urraka_Plan_Vulnerabilidades.md';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
 
   // Passive OSINT Public Domain Assistant
   listOsintReports: () => jsonRequest<OsintReport[]>('/api/v1/osint/reports'),
