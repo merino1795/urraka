@@ -11,6 +11,8 @@ import type { AuditProject, UserAIConfig } from '../types';
 interface Props {
   audit: AuditProject | null;
   aiConfig: UserAIConfig | null;
+  analysesCount: number;
+  hasExportedReport: boolean;
   onCreateAudit: () => void;
   onOpenAI: () => void;
   onOpenQuestionnaire: () => void;
@@ -20,6 +22,8 @@ interface Props {
 export const BeginnerGuideBanner: React.FC<Props> = ({
   audit,
   aiConfig,
+  analysesCount,
+  hasExportedReport,
   onCreateAudit,
   onOpenAI,
   onOpenQuestionnaire,
@@ -33,50 +37,56 @@ export const BeginnerGuideBanner: React.FC<Props> = ({
   const steps = [
     {
       num: 1,
-      title: 'Elige normativas y crea tu auditoría',
+      title: 'Crea tu auditoría',
       done: Boolean(audit),
-      tip: '¿Dudas? ENS aplica a Adm. Públicas y proveedores; RGPD si tratas datos personales; ISO 27001 es el estándar general; NIS2 aplica a sectores esenciales/importantes. ¡Puedes combinar varias!',
+      tip: 'Elige qué normas quieres revisar (ENS si trabajas con sector público, RGPD si guardas datos de personas, ISO 27001 como estándar general o NIS2 para servicios esenciales). Puedes marcar varias a la vez.',
       actionLabel: audit ? 'Crear otra auditoría' : 'Crear auditoría ahora',
       onClick: onCreateAudit,
     },
     {
       num: 2,
-      title: 'Configura a Nerdix (tu asistente IA)',
+      title: 'Comprueba tu asistente Nerdix',
       done: Boolean(aiConfig && (aiConfig.mode !== 'builtin' || aiConfig.last_status !== 'unverified')),
-      tip: 'Puedes empezar ya con el Motor Integrado sin instalar nada, o pulsar aquí y abrir la guía paso a paso para conectar Ollama en local o Google Gemini gratis.',
-      actionLabel: 'Abrir guía de Nerdix',
+      tip: 'Nerdix ya viene listo para ayudarte sin instalar nada. Si más adelante quieres conectarlo a ChatGPT, Gemini o a una IA en tu propio ordenador, aquí tienes la guía paso a paso.',
+      actionLabel: 'Ver opciones de Nerdix',
       onClick: onOpenAI,
     },
     {
       num: 3,
-      title: 'Responde el Cuestionario Guiado',
-      done: controls.length > 0 && answered >= Math.ceil(controls.length * 0.5),
-      tip: `No hace falta tener todos los documentos hoy. Responde Sí / Parcial / No a las preguntas (${answered}/${controls.length} respondidas) y Urraka te dirá qué normativas fallan y por qué.`,
-      actionLabel: 'Abrir Cuestionario Guiado',
+      title: 'Contesta el Test Rápido',
+      done: controls.length > 0 && answered >= 1,
+      tip: `Responde «Sí, lo tenemos», «A medias» o «No lo tenemos» (${answered}/${controls.length} respondidas). Al guardar se cerrará la ventana y te enseñaremos qué te falta por cumplir y por qué.`,
+      actionLabel: 'Abrir Test Rápido',
       onClick: onOpenQuestionnaire,
     },
     {
       num: 4,
-      title: 'Sube evidencias a los controles clave',
+      title: 'Sube alguna prueba o archivo',
       done: evidences > 0,
-      tip: 'Una evidencia puede ser una captura de pantalla del MFA, una foto del rack cerrado o el PDF de tu política firmada. Urraka calcula su huella SHA-256 automáticamente.',
-      actionLabel: 'Ir a Controles',
+      tip: 'Una prueba puede ser una captura de pantalla, un PDF de tu política de empresa o un Word. Guardamos cada archivo con una huella digital que demuestra que no se ha modificado.',
+      actionLabel: 'Ir a Tareas y Pruebas',
       onClick: () => onGoTab('controls'),
     },
     {
       num: 5,
-      title: '(Opcional) Analiza volcados o PDFs enormes',
-      done: false,
-      tip: 'Si tienes informes técnicos gigantes (escaneos de vulnerabilidades, logs o auditorías de móviles de miles de páginas), súbelos aquí para que Nerdix extraiga solo los riesgos relevantes.',
-      actionLabel: 'Abrir Analizador',
+      title: 'Revisa un archivo o informe grande',
+      done: analysesCount > 0,
+      tip:
+        analysesCount > 0
+          ? `¡Completado! Ya has analizado ${analysesCount} archivo(s) grande(s) en esta auditoría.`
+          : 'Sube un PDF de muchas páginas o un registro técnico para que Nerdix busque problemas de seguridad automáticamente y oculte datos personales.',
+      actionLabel: 'Abrir Lector de Archivos',
       onClick: () => onGoTab('analyzer'),
     },
     {
       num: 6,
-      title: 'Genera el Resumen y descarga el Informe',
-      done: hasSummary,
-      tip: 'Pulsa «Generar Resumen Ejecutivo con Nerdix» y descarga el informe completo en PDF o Word editable (.docx) con tablas, imágenes y firmas SHA-256.',
-      actionLabel: 'Ir a Informes',
+      title: 'Descarga tu informe final',
+      done: hasSummary || hasExportedReport,
+      tip:
+        hasSummary || hasExportedReport
+          ? '¡Completado! Ya tienes tu informe o resumen ejecutivo listo para entregar.'
+          : 'Genera el resumen automático con Nerdix o descarga directamente tu informe en PDF o Word editable con todas las tablas e imágenes.',
+      actionLabel: 'Ir a Descargar Informe',
       onClick: () => onGoTab('reports'),
     },
   ];
@@ -92,10 +102,10 @@ export const BeginnerGuideBanner: React.FC<Props> = ({
           </div>
           <div>
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
-              Modo Novato Activado · Guía Paso a Paso de tu Auditoría
+              Ayuda Guiada Activada · 6 pasos sencillos para completar tu auditoría
             </h2>
             <p className="text-xs text-slate-300">
-              Sigue estos pasos en orden para completar tu documentación normativa sin perderte.
+              Cada paso se marca en verde automáticamente cuando lo pruebas. Puedes desactivar esta ayuda arriba cuando quieras.
             </p>
           </div>
         </div>

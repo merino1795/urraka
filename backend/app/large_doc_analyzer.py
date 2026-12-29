@@ -45,7 +45,11 @@ SIGNAL_RULES: list[SignalRule] = [
     SignalRule(
         category="Vulnerabilidades / CVE",
         severity="critical",
-        pattern=re.compile(r"\bCVE-\d{4}-\d{4,7}\b|\bCVSS[:\s]+(?:9\.\d|10\.0)\b|critical vulnerability|vulnerabilidad cr[ií]tica", re.I),
+        pattern=re.compile(
+            r"\bCVE-\d{4}-\d{4,7}\b|\bCVSS[:\s]+(?:9\.\d|10\.0)\b|critical vulnerability|"
+            r"vulnerabilidad(?:es)?\s*(?:cr[ií]tica|cve)|sin\s*parchear|parches\s*cr[ií]ticos\s*pendientes",
+            re.I,
+        ),
         tags=("vuln", "patch", "dev"),
     ),
     SignalRule(
@@ -53,7 +57,8 @@ SIGNAL_RULES: list[SignalRule] = [
         severity="critical",
         pattern=re.compile(
             r"\b(?:jailbreak|cydia|sileo|rooted|root access|passcode\s*(?:disabled|not set|weak)|"
-            r"backup\s*(?:unencrypted|not encrypted)|sin cifrar|mdm\s*(?:unmanaged|missing|not enrolled)|"
+            r"encryptedbackup\s*=\s*false|backup\s*(?:unencrypted|not encrypted|m[oó]vil\s*sin\s*cifrado)|"
+            r"sin\s*cifrar|sin\s*cifrado|mdm\s*(?:unmanaged|missing|not enrolled)|"
             r"developer mode enabled|usb restricted mode\s*(?:off|disabled)|find my iphone\s*off)\b",
             re.I,
         ),
@@ -63,7 +68,8 @@ SIGNAL_RULES: list[SignalRule] = [
         category="Credenciales / Secretos / Tokens Expuestos",
         severity="critical",
         pattern=re.compile(
-            r"(?:password|passwd|contrase[ñn]a|api[_-]?key|secret[_-]?key|private[_-]?key|bearer\s+[A-Za-z0-9\-._~+/]+=*|"
+            r"(?:password|passwd|contrase[ñn]a|api[_-]?key|secret[_-]?(?:key|token)|private[_-]?key|"
+            r"bearer\s+[A-Za-z0-9\-._~+/]+=*|ghp_[A-Za-z0-9]{10,}|sk-[A-Za-z0-9]{10,}|"
             r"AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)",
             re.I,
         ),
@@ -73,7 +79,7 @@ SIGNAL_RULES: list[SignalRule] = [
         category="Autenticación y Control de Acceso (MFA/IAM)",
         severity="high",
         pattern=re.compile(
-            r"\b(?:mfa\s*(?:disabled|not enabled|off|desactivad[oa])|no\s*2fa|sin\s*mfa|"
+            r"\b(?:mfa\s*(?:disabled|not enabled|off|desactivad[oa]|deshabilitad[oa])|no\s*2fa|sin\s*mfa|"
             r"default\s*(?:password|credentials)|admin\s*account|failed\s*login|brute\s*force|"
             r"fuerza\s*bruta|shared\s*account|cuenta\s*compartida|privilege\s*escalation)\b",
             re.I,
@@ -84,7 +90,7 @@ SIGNAL_RULES: list[SignalRule] = [
         category="Criptografía y Comunicaciones (TLS/Cifrado)",
         severity="high",
         pattern=re.compile(
-            r"\b(?:tls\s*1\.[01]|ssl\s*v?[23]|plaintext|texto\s*plano|unencrypted|sin\s*cifrar|"
+            r"\b(?:tls\s*1\.[01]|ssl\s*v?[23]|plaintext|texto\s*plano|unencrypted|sin\s*cifrar|sin\s*cifrado|"
             r"weak\s*cipher|rc4|md5|sha-?1\b|expired\s*certificate|certificado\s*caducado|self-signed)\b",
             re.I,
         ),
@@ -95,8 +101,9 @@ SIGNAL_RULES: list[SignalRule] = [
         severity="high",
         pattern=re.compile(
             r"\b(?:dni|nie|nif|iban|tarjet[as]\s*de\s*cr[eé]dito|personal\s*data|datos\s*personales|"
-            r"brecha\s*de\s*datos|data\s*breach|consentimiento|geolocalizaci[oó]n|location\s*history|"
-            r"call\s*log|sms\s*dump|keychain\s*export|contacts\s*export|whatsapp\s*database)\b",
+            r"brecha\s*de\s*datos|data\s*breach|consentimiento|retenci[oó]n\s*de\s*datos|dpa\s*rgpd|"
+            r"geolocalizaci[oó]n|location\s*history|call\s*log|sms\s*dump|keychain\s*export|"
+            r"contacts\s*export|whatsapp\s*database)\b",
             re.I,
         ),
         tags=("pii", "rgpd", "breach"),
@@ -105,8 +112,8 @@ SIGNAL_RULES: list[SignalRule] = [
         category="Copias de Seguridad y Continuidad",
         severity="high",
         pattern=re.compile(
-            r"\b(?:backup\s*(?:failed|missing|outdated)|copia\s*de\s*seguridad\s*(?:fallida|ausente)|"
-            r"no\s*backup|disaster\s*recovery|rto|rpo|ransomware)\b",
+            r"\b(?:backup\s*(?:failed|missing|outdated)|copia\s*de\s*seguridad\s*(?:fallida|ausente|en\s*nube\s*externa\s*sin\s*cifrado)|"
+            r"prueba\s*de\s*restauraci[oó]n|no\s*backup|disaster\s*recovery|rto|rpo|ransomware)\b",
             re.I,
         ),
         tags=("backup", "continuity"),
@@ -117,7 +124,7 @@ SIGNAL_RULES: list[SignalRule] = [
         pattern=re.compile(
             r"\b(?:malware|spyware|pegasus|trojan|exfiltration|exfiltraci[oó]n|unauthorized\s*access|"
             r"acceso\s*no\s*autorizado|suspicious\s*(?:app|profile|connection)|perfil\s*sospechoso|"
-            r"logging\s*disabled|siem\s*disconnected)\b",
+            r"ausencia\s*de\s*registro|logging\s*disabled|siem\s*disconnected)\b",
             re.I,
         ),
         tags=("incident", "logs", "mobile"),

@@ -175,12 +175,11 @@ export const QuestionnaireTab: React.FC<Props> = ({
         <div className="space-y-1 max-w-2xl">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <ClipboardCheck className="w-5 h-5 text-cyan-400" />
-            Cuestionario Guiado de Auditoría ({answeredCount}/{controls.length} respondidas)
+            Test Rápido de Cumplimiento ({answeredCount}/{controls.length} respondidas)
           </h2>
           <p className="text-xs text-slate-300">
-            Abre el cuestionario interactivo para evaluar tus controles paso a paso. Al pulsar{' '}
-            <strong>«Guardar y ver resultado»</strong>, la ventana se cerrará automáticamente y verás justo aquí debajo
-            qué normativas cumplen y cuáles tienen brechas.
+            Responde preguntas sencillas sobre cómo trabaja tu empresa. Al pulsar{' '}
+            <strong>«Guardar y ver resultado»</strong>, la ventana se cierra sola y verás aquí abajo qué te falta por mejorar.
           </p>
           <div className="pt-1 flex items-center gap-3">
             <div className="w-48 h-2 rounded-full bg-slate-800 overflow-hidden">
@@ -199,7 +198,7 @@ export const QuestionnaireTab: React.FC<Props> = ({
           className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs shadow-lg shadow-cyan-500/20 transition"
         >
           <Sparkles className="w-4 h-4" />
-          {answeredCount > 0 ? 'Continuar / Editar Cuestionario Guiado' : 'Abrir Cuestionario Guiado'}
+          {answeredCount > 0 ? 'Continuar / Editar Test Rápido' : 'Abrir Test Rápido'}
         </button>
       </div>
 
@@ -229,10 +228,10 @@ export const QuestionnaireTab: React.FC<Props> = ({
           <div>
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
               <ShieldAlert className="w-5 h-5 text-amber-400" />
-              Diagnóstico de Incumplimientos por Normativa
+              Qué normativas te faltan por cumplir y por qué
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Analiza todas las normativas seleccionadas en esta auditoría e indica exactamente cuáles no se cumplen por completo y por qué.
+              Resumen claro de cada norma que elegiste: qué puntos tienes bien, cuáles faltan y qué tienes que hacer para arreglarlos.
             </p>
           </div>
           {gapReport && (
@@ -434,19 +433,19 @@ export const QuestionnaireTab: React.FC<Props> = ({
                       </h3>
                       <p className="text-xs text-slate-400 mt-0.5">{ctrl.description}</p>
                       {beginnerMode && (
-                        <div className="mt-2 p-2.5 rounded-lg bg-cyan-500/10 border border-cyan-500/25 text-[11px] text-cyan-200 space-y-0.5">
-                          <div><strong>Qué comprobar (Modo Novato):</strong> {ctrl.guidance}</div>
-                          <div><strong>Prueba que pedirías después:</strong> {ctrl.expected_evidence}</div>
+                        <div className="mt-2 p-2.5 rounded-lg bg-cyan-500/10 border border-cyan-500/25 text-[11px] text-cyan-200 space-y-1">
+                          <div><strong>En palabras sencillas, qué tienes que comprobar:</strong> {ctrl.guidance}</div>
+                          <div><strong>Ejemplo de prueba que te servirá después:</strong> {ctrl.expected_evidence}</div>
                         </div>
                       )}
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {[
-                        { id: 'yes' as const, label: 'Sí, cumple', cls: 'border-emerald-400 bg-emerald-500/15 text-emerald-200' },
-                        { id: 'partial' as const, label: 'Parcialmente', cls: 'border-amber-400 bg-amber-500/15 text-amber-200' },
-                        { id: 'no' as const, label: 'No se cumple', cls: 'border-red-400 bg-red-500/15 text-red-200' },
-                        { id: 'na' as const, label: 'No aplica', cls: 'border-slate-500 bg-slate-800 text-slate-200' },
+                        { id: 'yes' as const, label: '✓ Sí, lo tenemos', cls: 'border-emerald-400 bg-emerald-500/15 text-emerald-200' },
+                        { id: 'partial' as const, label: '~ A medias', cls: 'border-amber-400 bg-amber-500/15 text-amber-200' },
+                        { id: 'no' as const, label: '✕ No lo tenemos', cls: 'border-red-400 bg-red-500/15 text-red-200' },
+                        { id: 'na' as const, label: '— No nos aplica', cls: 'border-slate-500 bg-slate-800 text-slate-200' },
                       ].map((opt) => (
                         <button
                           key={opt.id}

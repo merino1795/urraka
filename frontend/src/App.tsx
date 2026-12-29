@@ -103,10 +103,12 @@ export function App() {
   const [newOrg, setNewOrg] = useState('');
   const [newScope, setNewScope] = useState('');
 
-  // Report summary state
+  // Report summary & Beginner progress tracking (Steps 5 & 6)
   const [execSummary, setExecSummary] = useState('');
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [exporting, setExporting] = useState<string | null>(null);
+  const [analysesCount, setAnalysesCount] = useState(0);
+  const [hasExportedReport, setHasExportedReport] = useState(false);
   const [toast, setToast] = useState('');
 
   const readOnly = user?.role === 'viewer';
@@ -133,11 +135,18 @@ export function App() {
     }
 
     if (auds.length > 0) {
-      const detail = await api.getAudit(auds[0].id);
+      const [detail, anList] = await Promise.all([
+        api.getAudit(auds[0].id),
+        api.listAnalyses(auds[0].id).catch(() => []),
+      ]);
       setSelectedAudit(detail);
       setExecSummary(detail.executive_summary || '');
+      setAnalysesCount(anList.length);
+      setHasExportedReport(localStorage.getItem(`urraka_exported_${detail.id}`) === 'true');
     } else {
       setSelectedAudit(null);
+      setAnalysesCount(0);
+      setHasExportedReport(false);
     }
   };
 
@@ -184,9 +193,14 @@ export function App() {
   };
 
   const selectAudit = async (auditId: string) => {
-    const detail = await api.getAudit(auditId);
+    const [detail, anList] = await Promise.all([
+      api.getAudit(auditId),
+      api.listAnalyses(auditId).catch(() => []),
+    ]);
     setSelectedAudit(detail);
     setExecSummary(detail.executive_summary || '');
+    setAnalysesCount(anList.length);
+    setHasExportedReport(localStorage.getItem(`urraka_exported_${detail.id}`) === 'true');
     setSelectedControlId(null);
   };
 
@@ -223,6 +237,8 @@ export function App() {
       setNewScope('');
       setSelectedAudit(created);
       setExecSummary('');
+      setAnalysesCount(0);
+      setHasExportedReport(false);
       const [auds, t] = await Promise.all([api.listAudits(), api.getTenant()]);
       setAudits(auds);
       setTenant(t);
@@ -270,6 +286,9 @@ export function App() {
         fmt,
         `Urraka_${selectedAudit.framework_code}_${selectedAudit.name.replace(/\s+/g, '_')}`
       );
+      localStorage.setItem(`urraka_exported_${selectedAudit.id}`, 'true');
+      setHasExportedReport(true);
+      setToast(`Informe ${fmt.toUpperCase()} descargado correctamente (Paso 6 completado).`);
     } catch (err) {
       setToast(err instanceof Error ? err.message : 'Error exportando informe');
     } finally {
@@ -307,12 +326,19 @@ export function App() {
   }
 
   const aiPillLabel = !aiConfig
-    ? 'Nerdix: Integrado'
+    ? 'Nerdix IA (Listo)'
     : aiConfig.mode === 'local'
-      ? `Nerdix Local: ${aiConfig.provider} (${aiConfig.last_status})`
+      ? `Nerdix IA Local (${aiConfig.provider})`
       : aiConfig.mode === 'online'
-        ? `Nerdix Online: ${aiConfig.provider}`
-        : 'Nerdix: Motor Integrado';
+        ? `Nerdix IA Nube (${aiConfig.provider})`
+        : 'Nerdix IA (Integrado)';
+
+  const storageShortLabel: Record<string, string> = {
+    saas_cloud: 'En la nube',
+    browser_local: 'Solo navegador',
+    local_agent: 'En tu PC',
+    byos_s3: 'Tu servidor S3',
+  };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
@@ -363,15 +389,15 @@ export function App() {
               title="Activa o desactiva la guía paso a paso y consejos para principiantes"
             >
               <GraduationCap className="w-3.5 h-3.5" />
-              Modo Novato: {beginnerMode ? 'ON' : 'OFF'}
+              Ayuda Guiada: {beginnerMode ? 'ON' : 'OFF'}
             </button>
 
             <button
               onClick={() => setActiveTab('saas')}
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 hover:border-emerald-400 text-xs font-semibold text-emerald-300 transition"
-              title="Configurar Soberanía de Almacenamiento y Privacidad RGPD"
+              title="Elige dónde se guardan tus archivos y gestiona tu privacidad"
             >
-              Bóveda: {storageConfig?.mode || 'saas_cloud'}
+              Archivos: {storageShortLabel[storageConfig?.mode || 'saas_cloud'] || 'En la nube'}
             </button>
 
             <button
@@ -497,6 +523,8 @@ export function App() {
           <BeginnerGuideBanner
             audit={selectedAudit}
             aiConfig={aiConfig}
+            analysesCount={analysesCount}
+            hasExportedReport={hasExportedReport}
             onCreateAudit={() => setNewAuditOpen(true)}
             onOpenAI={() => {
               setAiLoginPrompt(false);
@@ -555,14 +583,14 @@ export function App() {
           <div className="flex flex-wrap gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
             {[
               ...(user.is_platform_admin
-                ? [{ id: 'platform_admin' as const, label: 'SuperAdmin SaaS', icon: Crown }]
+                ? [{ id: 'platform_admin' as const, label: 'Panel Operador Urraka', icon: Crown }]
                 : []),
-              { id: 'questionnaire' as const, label: 'Cuestionario y Brechas', icon: ClipboardCheck },
-              { id: 'controls' as const, label: 'Controles y Evidencias', icon: ShieldCheck },
-              { id: 'analyzer' as const, label: 'Analizador +55k págs', icon: FileSearch },
-              { id: 'shield' as const, label: 'Escudo Técnico y Correo', icon: Radar },
-              { id: 'reports' as const, label: 'Informes PDF/DOCX', icon: FileText },
-              { id: 'saas' as const, label: 'Suscripción, Bóveda y Equipo', icon: Building2 },
+              { id: 'questionnaire' as const, label: '1. Test Rápido y Fallos', icon: ClipboardCheck },
+              { id: 'controls' as const, label: '2. Tareas y Pruebas', icon: ShieldCheck },
+              { id: 'analyzer' as const, label: '3. Leer Archivos Grandes', icon: FileSearch },
+              { id: 'shield' as const, label: '4. Revisar Correos y Red', icon: Radar },
+              { id: 'reports' as const, label: '5. Descargar Informe', icon: FileText },
+              { id: 'saas' as const, label: 'Plan, Privacidad y Equipo', icon: Building2 },
             ].map((t) => (
               <button
                 key={t.id}
@@ -606,25 +634,25 @@ export function App() {
             {selectedAudit && activeTab !== 'saas' && activeTab !== 'shield' && activeTab !== 'platform_admin' && (
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                 <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-[11px] text-slate-400">Cumplimiento Global</div>
+                  <div className="text-[11px] text-slate-400">Nivel de Cumplimiento</div>
                   <div className="text-2xl font-extrabold text-cyan-400">{selectedAudit.stats.compliance_rate}%</div>
                 </div>
                 <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-[11px] text-slate-400">Madurez Media</div>
+                  <div className="text-[11px] text-slate-400">Nota Media (0 a 5)</div>
                   <div className="text-2xl font-extrabold text-white">{selectedAudit.stats.avg_maturity} / 5</div>
                 </div>
                 <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-[11px] text-slate-400">Conformes / Parciales</div>
+                  <div className="text-[11px] text-slate-400">Bien / A medias</div>
                   <div className="text-2xl font-extrabold text-emerald-400">
                     {selectedAudit.stats.compliant} / {selectedAudit.stats.partial}
                   </div>
                 </div>
                 <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-[11px] text-slate-400">No conformes</div>
+                  <div className="text-[11px] text-slate-400">Fallos por corregir</div>
                   <div className="text-2xl font-extrabold text-red-400">{selectedAudit.stats.non_compliant}</div>
                 </div>
                 <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-[11px] text-slate-400">Evidencias SHA-256</div>
+                  <div className="text-[11px] text-slate-400">Pruebas subidas</div>
                   <div className="text-2xl font-extrabold text-amber-300">{selectedAudit.stats.evidence_count}</div>
                 </div>
               </div>
@@ -755,6 +783,7 @@ export function App() {
                 storageConfig={storageConfig}
                 readOnly={readOnly}
                 onApplied={refreshSelectedAudit}
+                onAnalysisCountChange={setAnalysesCount}
               />
             )}
 
