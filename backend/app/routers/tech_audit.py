@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.config_auditor import audit_server_config
+from app.config_auditor import audit_config_bundle, audit_server_config, build_collector_script
 from app.database import get_db
 from app.models import User
 from app.routers.ai_config import get_or_create_ai_config
@@ -24,6 +27,18 @@ class TechInventoryAnalyzeRequest(BaseModel):
 class ConfigAuditRequest(BaseModel):
     filename: str = Field(default="servidor.conf", min_length=1, max_length=180)
     content: str = Field(min_length=4, max_length=200000)
+
+
+class ConfigBundleFileItem(BaseModel):
+    filename: str = Field(min_length=1, max_length=240)
+    content: str = Field(default="", max_length=262144)
+
+
+class ConfigBundleAuditRequest(BaseModel):
+    server_name: str = Field(default="Servidor Corporativo", min_length=1, max_length=160)
+    os_info: str = Field(default="", max_length=120)
+    secrets_scrubbed_locally: int = Field(default=0, ge=0)
+    files: list[ConfigBundleFileItem] = Field(min_length=1, max_length=50)
 
 
 @router.post("/analyze-services")
@@ -124,3 +139,49 @@ async def analyze_server_config_file(
     )
     db.commit()
     return result
+
+
+@router.post("/analyze-config-bundle")
+def analyze_server_config_bundle(
+    payload: ConfigBundleAuditRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Audit a multi-file server config snapshot collected by Local Agent or 1-command collector script."""
+    ai_cfg = get_or_create_ai_config(db, current_user)
+    result = audit_config_bundle(
+        server_name=payload.server_name.strip(),
+        os_info=payload.os_info.strip(),
+        files=[{"filename": f.filename, "content": f.content} for f in payload.files],
+        secrets_scrubbed_locally=payload.secrets_scrubbed_locally,
+        user_ai_config=ai_cfg,
+    )
+    record_audit_log(
+        db,
+        action="tech_audit.config_bundle_analyzed",
+        resource_type="server_config_bundle",
+        resource_id=payload.server_name[:60],
+        details=(
+            f"Snapshot servidor '{result['server_name']}': {result['files_scanned']} archivos, "
+            f"nota {result['score']}/100, {result['findings_count']} hallazgos"
+        ),
+        user=current_user,
+        ip_address=get_client_ip(request),
+    )
+    db.commit()
+    return result
+
+
+@router.get("/collector-script/{platform_name}", response_class=PlainTextResponse)
+def download_collector_script(
+    platform_name: Literal["linux", "windows"],
+    _current_user: User = Depends(get_current_user),
+):
+    """Download a transparent read-only collector script (Bash or PowerShell) that scrubs secrets locally."""
+    fname, content = build_collector_script(platform_name)
+    return PlainTextResponse(
+        content,
+        media_type="text/plain; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )

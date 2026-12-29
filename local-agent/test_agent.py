@@ -95,4 +95,20 @@ def test_local_agent_vault_and_edge_scan():
     assert h_data["exposures_found"] >= 1
     assert "VeryRealSecretPassword12345!" not in str(h_data)
 
+    # Automatic read-only server config collector (scrubs secrets locally before leaving PC!)
+    nginx_file = os.path.join(_tmp.name, "nginx.conf")
+    with open(nginx_file, "w", encoding="utf-8") as fh:
+        fh.write("server_tokens on;\nssl_protocols TLSv1 TLSv1.2;\n")
+    cfg_scan = client.post(
+        "/defensive/scan-configs",
+        headers=headers,
+        data={"scan_dir": _tmp.name, "include_system_paths": "false"},
+    )
+    assert cfg_scan.status_code == 200, cfg_scan.text
+    c_data = cfg_scan.json()
+    assert c_data["files_collected"] >= 2
+    assert c_data["secrets_scrubbed_locally"] >= 1
+    assert "VeryRealSecretPassword12345!" not in str(c_data)
+    assert "__URRAKA_REDACTED_SECRET__" in str(c_data)
+
     _tmp.cleanup()

@@ -419,6 +419,35 @@ export interface ConfigAuditResult {
   provider_used: string;
 }
 
+export interface ConfigBundleFileSummary {
+  filename: string;
+  detected_type: string;
+  lines_scanned: number;
+  score: number;
+  grade: string;
+  findings_count: number;
+  critical_count: number;
+  high_count: number;
+}
+
+export interface ConfigBundleAuditResult {
+  server_name: string;
+  os_info: string;
+  files_scanned: number;
+  lines_scanned: number;
+  score: number;
+  grade: string;
+  findings_count: number;
+  critical_count: number;
+  high_count: number;
+  secrets_redacted_count: number;
+  file_summaries: ConfigBundleFileSummary[];
+  findings: (ConfigAuditFinding & { filename: string })[];
+  mapped_controls: string[];
+  nerdix_summary: string;
+  provider_used: string;
+}
+
 export interface LocalHostPosture {
   hostname: string;
   os: string;

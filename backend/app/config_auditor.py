@@ -351,6 +351,9 @@ def audit_server_config(
 
                 # Always redact any sensitive value before returning preview
                 safe_line, red_count = redact_sensitive_data(stripped)
+                if "__URRAKA_REDACTED_SECRET__" in safe_line:
+                    safe_line = safe_line.replace("__URRAKA_REDACTED_SECRET__", "[SECRET_REDACTED]")
+                    red_count = max(red_count, 1)
                 if rule.id == "APP-004" and red_count == 0:
                     safe_line = re.sub(r"([:=]\s*)([^\s#]+)", r"\1[SECRET_REDACTED]", stripped, count=1)
                     red_count = 1
@@ -441,3 +444,233 @@ def audit_server_config(
         "nerdix_summary": ai_text or fallback_summary,
         "provider_used": provider_used or "nerdix-hardening-engine",
     }
+
+
+def audit_config_bundle(
+    *,
+    server_name: str,
+    os_info: str,
+    files: list[dict[str, str]],
+    secrets_scrubbed_locally: int = 0,
+    user_ai_config: UserAIConfig | None = None,
+) -> dict[str, Any]:
+    """Audit a multi-file server configuration snapshot (from Local Agent or 1-command collector script)."""
+    file_reports: list[dict[str, Any]] = []
+    all_findings: list[dict[str, Any]] = []
+    controls_set: set[str] = set()
+    total_lines = 0
+    total_secrets = max(0, int(secrets_scrubbed_locally))
+
+    for item in files[:50]:
+        fname = str(item.get("filename") or "config.conf")[:180]
+        content = str(item.get("content") or "")[:200000]
+        if not content.strip():
+            continue
+        rep = audit_server_config(filename=fname, content=content, user_ai_config=None)
+        total_lines += rep["lines_scanned"]
+        total_secrets += rep["secrets_redacted_count"]
+        controls_set.update(rep["mapped_controls"])
+        file_reports.append(
+            {
+                "filename": rep["filename"],
+                "detected_type": rep["detected_type"],
+                "lines_scanned": rep["lines_scanned"],
+                "score": rep["score"],
+                "grade": rep["grade"],
+                "findings_count": rep["findings_count"],
+                "critical_count": rep["critical_count"],
+                "high_count": rep["high_count"],
+            }
+        )
+        for f in rep["findings"]:
+            all_findings.append({**f, "filename": rep["filename"]})
+
+    sev_rank = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+    all_findings.sort(key=lambda x: (sev_rank.get(x["severity"], 9), x["filename"], x["line"]))
+
+    crit_count = sum(1 for f in all_findings if f["severity"] == "critical")
+    high_count = sum(1 for f in all_findings if f["severity"] == "high")
+
+    if file_reports:
+        avg_score = round(sum(r["score"] for r in file_reports) / len(file_reports))
+        # Apply extra penalty if server has multiple critical issues across files
+        score = max(0, min(100, avg_score - min(25, crit_count * 4)))
+    else:
+        score = 100
+
+    if score >= 85:
+        grade = "Segura"
+    elif score >= 65:
+        grade = "Aceptable"
+    elif score >= 40:
+        grade = "Mejorable"
+    else:
+        grade = "Crítica"
+
+    fallback_summary = (
+        f"Auditoría automática del servidor «{server_name}» ({os_info or 'SO no especificado'}): "
+        f"se revisaron {len(file_reports)} archivo(s) de configuración ({total_lines} líneas) con puntuación global "
+        f"{score}/100 ({grade}). Detectados {len(all_findings)} fallos ({crit_count} críticos, {high_count} altos). "
+        + (
+            f"Prioridad principal en «{all_findings[0]['filename']}» línea {all_findings[0]['line']}: {all_findings[0]['title']}."
+            if all_findings
+            else "No se encontraron configuraciones inseguras en los archivos recopilados."
+        )
+    )
+
+    top_items = [f"{x['filename']}: {x['title']}" for x in all_findings[:10]]
+    ai_prompt = (
+        "Eres Nerdix, asistente defensivo de ciberseguridad de Urraka. Resume en español claro y práctico "
+        "(máximo 6 líneas) la revisión automática de configuraciones de este servidor y el orden de corrección.\n\n"
+        f"Servidor: {server_name} ({os_info})\nArchivos revisados: {len(file_reports)} | Nota global: {score}/100 ({grade})\n"
+        f"Top hallazgos: {top_items}"
+    )
+    ai_text, provider_used = _call_llm_if_configured(ai_prompt, user_ai_config=user_ai_config)
+
+    return {
+        "server_name": server_name,
+        "os_info": os_info,
+        "files_scanned": len(file_reports),
+        "lines_scanned": total_lines,
+        "score": score,
+        "grade": grade,
+        "findings_count": len(all_findings),
+        "critical_count": crit_count,
+        "high_count": high_count,
+        "secrets_redacted_count": total_secrets,
+        "file_summaries": file_reports,
+        "findings": all_findings[:120],
+        "mapped_controls": sorted(controls_set),
+        "nerdix_summary": ai_text or fallback_summary,
+        "provider_used": provider_used or "nerdix-hardening-engine",
+    }
+
+
+def build_collector_script(platform_name: str) -> tuple[str, str]:
+    """Generate a transparent, read-only 1-command collector script (Linux Bash or Windows PowerShell)."""
+    if platform_name == "windows":
+        script = r"""# ==============================================================================
+# Urraka - Recolector Seguro de Configuraciones de Servidor (Windows PowerShell)
+# 100% SOLO LECTURA · Censura automaticamente contraseñas/claves antes de guardar
+# Uso: .\urraka_config_collector.ps1 -ScanDir "C:\ruta\a\tu\proyecto"
+# ==============================================================================
+param(
+    [string]$ScanDir = ".",
+    [string]$OutputFile = "urraka_server_snapshot.json"
+)
+
+$ErrorActionPreference = "SilentlyContinue"
+$targetDir = (Resolve-Path $ScanDir).Path
+$knownNames = @("sshd_config","nginx.conf","apache2.conf","httpd.conf",".htaccess","dockerfile","postgresql.conf","pg_hba.conf","my.cnf","redis.conf","settings.py","application.yml","application.yaml")
+$skipPattern = "\\(\.git|node_modules|\.venv|venv|__pycache__|dist|build)\\"
+$secretRegex = '(?i)^(\s*[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET_KEY|API_KEY|JWT_SECRET|DB_PASS|ACCESS_KEY|TOKEN)\s*[:=]\s*["'']?)(?!\s*$|\$\{|<\w+>|change[-_]?me\b|example\b)([^\s#"'' ]{4,})(["'']?)'
+
+$collected = @()
+$scrubbed = 0
+
+Get-ChildItem -Path $targetDir -Recurse -File | ForEach-Object {
+    if ($collected.Count -ge 40) { return }
+    if ($_.FullName -match $skipPattern) { return }
+    if ($_.Length -eq 0 -or $_.Length -gt 262144) { return }
+    $low = $_.Name.ToLower()
+    $match = ($knownNames -contains $low) -or $low.StartsWith(".env") -or $low.EndsWith(".env") -or $low.StartsWith("docker-compose") -or $low.EndsWith(".conf") -or $low.EndsWith(".cnf")
+    if (-not $match) { return }
+
+    $lines = Get-Content -Path $_.FullName -Encoding UTF8
+    $cleanLines = @()
+    foreach ($ln in $lines) {
+        if ($ln -match $secretRegex) {
+            $scrubbed++
+            $cleanLines += [regex]::Replace($ln, $secretRegex, '${1}__URRAKA_REDACTED_SECRET__${3}')
+        } else {
+            $cleanLines += $ln
+        }
+    }
+    $rel = $_.FullName.Substring($targetDir.Length).TrimStart("\")
+    $collected += @{ filename = $rel; content = ($cleanLines -join "`n") }
+}
+
+$snapshot = @{
+    server_name = $env:COMPUTERNAME
+    os_info = "Windows " + [System.Environment]::OSVersion.Version.ToString()
+    files_collected = $collected.Count
+    secrets_scrubbed_locally = $scrubbed
+    files = $collected
+}
+
+$snapshot | ConvertTo-Json -Depth 5 | Out-File -FilePath $OutputFile -Encoding UTF8
+Write-Host "OK: Generado $OutputFile ($($collected.Count) archivos revisados, $scrubbed secretos censurados en origen)."
+Write-Host "Ahora sube $OutputFile en Urraka -> 4. Correos, Red y Servidores -> 3. Configuraciones de Servidor."
+"""
+        return "urraka_config_collector.ps1", script
+
+    # Default: Linux / macOS Bash (uses Python3 if available for clean JSON escaping, zero extra packages)
+    script = r"""#!/usr/bin/env bash
+# ==============================================================================
+# Urraka - Recolector Seguro de Configuraciones de Servidor (Linux / macOS)
+# 100% SOLO LECTURA · Censura contraseñas/claves localmente antes de guardar
+# Uso: bash urraka_config_collector.sh [carpeta_proyecto]
+# ==============================================================================
+set -euo pipefail
+
+SCAN_DIR="${1:-.}"
+OUT_FILE="${2:-urraka_server_snapshot.json}"
+
+python3 - "$SCAN_DIR" "$OUT_FILE" <<'PY'
+import json, os, platform, re, sys
+from pathlib import Path
+
+target = Path(sys.argv[1]).resolve()
+out_file = Path(sys.argv[2])
+known = {"sshd_config","nginx.conf","apache2.conf","httpd.conf",".htaccess","dockerfile","postgresql.conf","pg_hba.conf","my.cnf","redis.conf","settings.py","application.yml","application.yaml"}
+skip = {".git","node_modules",".venv","venv","__pycache__","dist","build"}
+sec_re = re.compile(r"(?i)^(\s*[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET_KEY|API_KEY|JWT_SECRET|DB_PASS|ACCESS_KEY|TOKEN)\s*[:=]\s*[\"']?)(?!\s*$|\$\{|<\w+>|change[-_]?me\b|example\b)([^\s#\"']{4,})([\"']?)")
+
+files, seen, scrubbed = [], set(), 0
+
+def add_file(p: Path, label: str):
+    global scrubbed
+    rp = str(p.resolve())
+    if rp in seen or len(files) >= 40:
+        return
+    try:
+        if not p.is_file() or p.stat().st_size == 0 or p.stat().st_size > 262144:
+            return
+        raw = p.read_text(encoding="utf-8", errors="ignore")
+    except Exception:
+        return
+    seen.add(rp)
+    clean = []
+    for ln in raw.splitlines():
+        new_ln, n = sec_re.subn(r"\1__URRAKA_REDACTED_SECRET__\3", ln)
+        scrubbed += n
+        clean.append(new_ln)
+    files.append({"filename": label, "content": "\n".join(clean)})
+
+for sp in ("/etc/ssh/sshd_config","/etc/nginx/nginx.conf","/etc/apache2/apache2.conf","/etc/httpd/conf/httpd.conf","/etc/redis/redis.conf","/etc/mysql/my.cnf"):
+    if Path(sp).is_file():
+        add_file(Path(sp), sp)
+
+if target.is_dir():
+    for root, dirs, fns in os.walk(target):
+        dirs[:] = [d for d in dirs if d not in skip]
+        for fn in fns:
+            low = fn.lower()
+            if low in known or low.startswith((".env","docker-compose")) or low.endswith((".env",".conf",".cnf")):
+                p = Path(root) / fn
+                add_file(p, str(p.relative_to(target)))
+
+snapshot = {
+    "server_name": platform.node() or "Servidor Linux",
+    "os_info": f"{platform.system()} {platform.release()}",
+    "files_collected": len(files),
+    "secrets_scrubbed_locally": scrubbed,
+    "files": files,
+}
+out_file.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
+print(f"OK: Generado {out_file} ({len(files)} archivos, {scrubbed} secretos censurados en origen).")
+print("Ahora sube ese archivo en Urraka -> 4. Correos, Red y Servidores -> 3. Configuraciones de Servidor.")
+PY
+"""
+    return "urraka_config_collector.sh", script
+

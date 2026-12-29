@@ -660,7 +660,7 @@ export const SecurityShieldTab: React.FC<Props> = ({ auditId, storageConfig, rea
         </div>
       )}
 
-      {subTab === 'config' && <ConfigAuditorPanel />}
+      {subTab === 'config' && <ConfigAuditorPanel storageConfig={storageConfig} />}
     </div>
   );
 };

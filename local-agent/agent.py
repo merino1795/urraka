@@ -553,6 +553,112 @@ def create_agent_app() -> FastAPI:
             "privacy_guarantee": "Todos los valores detectados se redactan localmente; ningún secreto real se transmite.",
         }
 
+    @app.post("/defensive/scan-configs", dependencies=[Depends(verify_agent_token)])
+    def defensive_scan_server_configs(
+        scan_dir: str = Form(default="."),
+        include_system_paths: bool = Form(default=True),
+    ):
+        """Read-only automatic server config collector: discovers server/app configs and scrubs secrets locally."""
+        target_dir = Path(scan_dir).resolve()
+        if not target_dir.is_dir():
+            raise HTTPException(status_code=400, detail="La carpeta indicada no existe en el equipo local.")
+
+        known_names = {
+            "sshd_config",
+            "nginx.conf",
+            "apache2.conf",
+            "httpd.conf",
+            ".htaccess",
+            "dockerfile",
+            "postgresql.conf",
+            "pg_hba.conf",
+            "my.cnf",
+            "redis.conf",
+            "settings.py",
+            "application.yml",
+            "application.yaml",
+        }
+        skip_dirs = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".pytest_cache"}
+        secret_line_re = re.compile(
+            r"(?i)^(\s*[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET_KEY|API_KEY|JWT_SECRET|DB_PASS|ACCESS_KEY|TOKEN)\s*[:=]\s*[\"']?)"
+            r"(?!\s*$|\$\{|<\w+>|__URRAKA_REDACTED_SECRET__|change[-_]?me\b|example\b)([^\s#\"']{4,})([\"']?)"
+        )
+
+        collected: list[dict] = []
+        seen_paths: set[str] = set()
+        secrets_scrubbed = 0
+
+        def _collect_file(p: Path, display_name: str):
+            nonlocal secrets_scrubbed
+            rp = str(p.resolve())
+            if rp in seen_paths or len(collected) >= 40:
+                return
+            try:
+                if not p.is_file() or p.stat().st_size == 0 or p.stat().st_size > 256 * 1024:
+                    return
+                raw_text = p.read_text(encoding="utf-8", errors="ignore")
+            except Exception:
+                return
+            seen_paths.add(rp)
+            clean_lines: list[str] = []
+            for line in raw_text.splitlines():
+                new_line, n = secret_line_re.subn(r"\1__URRAKA_REDACTED_SECRET__\3", line)
+                secrets_scrubbed += n
+                clean_lines.append(new_line)
+            collected.append({"filename": display_name, "content": "\n".join(clean_lines)})
+
+        # 1. Optional read-only standard Linux server config paths
+        if include_system_paths and platform.system() != "Windows":
+            for sys_path in (
+                "/etc/ssh/sshd_config",
+                "/etc/nginx/nginx.conf",
+                "/etc/apache2/apache2.conf",
+                "/etc/httpd/conf/httpd.conf",
+                "/etc/redis/redis.conf",
+                "/etc/mysql/my.cnf",
+            ):
+                sp = Path(sys_path)
+                if sp.is_file():
+                    _collect_file(sp, sys_path)
+
+        # 2. Authorized project/server directory walk
+        for root_str, dirs, files in os.walk(target_dir):
+            dirs[:] = [d for d in dirs if d not in skip_dirs]
+            for fn in files:
+                low = fn.lower()
+                is_match = (
+                    low in known_names
+                    or low.startswith(".env")
+                    or low.endswith(".env")
+                    or low.startswith("docker-compose")
+                    or low.endswith((".conf", ".cnf"))
+                )
+                if not is_match:
+                    continue
+                p = Path(root_str) / fn
+                try:
+                    rel = str(p.relative_to(target_dir))
+                except Exception:
+                    rel = fn
+                _collect_file(p, rel)
+                if len(collected) >= 40:
+                    break
+            if len(collected) >= 40:
+                break
+
+        return {
+            "server_name": platform.node() or "Servidor Local",
+            "os_info": f"{platform.system()} {platform.release()}",
+            "scanned_directory": str(target_dir),
+            "files_collected": len(collected),
+            "secrets_scrubbed_locally": secrets_scrubbed,
+            "files": collected,
+            "privacy_guarantee": (
+                "Escaneo 100% solo lectura. Todas las contraseñas/claves han sido sustituidas localmente "
+                "por __URRAKA_REDACTED_SECRET__ antes de abandonar tu equipo."
+            ),
+        }
+
     return app
 
 

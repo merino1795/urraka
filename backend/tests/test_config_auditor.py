@@ -64,3 +64,43 @@ def test_config_auditor_detects_ssh_nginx_docker_and_redacts_secrets(client):
     assert r_ok.status_code == 200
     assert r_ok.json()["score"] == 100
     assert r_ok.json()["findings_count"] == 0
+
+
+def test_config_bundle_and_collector_scripts(client):
+    token, _, _ = register_and_login(client, "bundle_qa@example.com", full_name="Server Admin")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 1. Download Linux Bash and Windows PowerShell read-only collector scripts
+    sh = client.get("/api/v1/tech-audit/collector-script/linux", headers=headers)
+    assert sh.status_code == 200
+    assert "urraka_server_snapshot.json" in sh.text
+    assert "__URRAKA_REDACTED_SECRET__" in sh.text
+
+    ps = client.get("/api/v1/tech-audit/collector-script/windows", headers=headers)
+    assert ps.status_code == 200
+    assert "urraka_server_snapshot.json" in ps.text
+    assert "__URRAKA_REDACTED_SECRET__" in ps.text
+
+    # 2. Submit a multi-file server config bundle with locally-scrubbed secrets
+    bundle_resp = client.post(
+        "/api/v1/tech-audit/analyze-config-bundle",
+        headers=headers,
+        json={
+            "server_name": "srv-prod-01",
+            "os_info": "Linux Ubuntu 24.04",
+            "secrets_scrubbed_locally": 1,
+            "files": [
+                {"filename": "/etc/ssh/sshd_config", "content": "PermitRootLogin yes\nPasswordAuthentication yes\n"},
+                {"filename": ".env", "content": "DEBUG=true\nDB_PASSWORD=__URRAKA_REDACTED_SECRET__\n"},
+                {"filename": "/etc/nginx/nginx.conf", "content": "server_tokens off;\nssl_protocols TLSv1.2 TLSv1.3;\n"},
+            ],
+        },
+    )
+    assert bundle_resp.status_code == 200, bundle_resp.text
+    data = bundle_resp.json()
+    assert data["files_scanned"] == 3
+    assert data["critical_count"] >= 2
+    assert data["secrets_redacted_count"] >= 1
+    assert any(f["filename"] == ".env" and f["rule_id"] == "APP-004" for f in data["findings"])
+    assert "__URRAKA_REDACTED_SECRET__" not in bundle_resp.text
+

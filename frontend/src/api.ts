@@ -8,6 +8,7 @@ import type {
   BillingOverview,
   CheckoutStartResponse,
   ConfigAuditResult,
+  ConfigBundleAuditResult,
   ControlStatus,
   DocumentAnalysis,
   EmailAlert,
@@ -507,6 +508,54 @@ export const api = {
       method: 'POST',
       body: fd,
     });
+  },
+  analyzeServerConfigBundle: (body: {
+    server_name: string;
+    os_info: string;
+    secrets_scrubbed_locally?: number;
+    files: { filename: string; content: string }[];
+  }) =>
+    jsonRequest<ConfigBundleAuditResult>('/api/v1/tech-audit/analyze-config-bundle', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  async downloadCollectorScript(platform: 'linux' | 'windows') {
+    const res = await rawRequest(`/api/v1/tech-audit/collector-script/${platform}`);
+    if (!res.ok) throw new Error('No se pudo descargar el script recolector.');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = platform === 'windows' ? 'urraka_config_collector.ps1' : 'urraka_config_collector.sh';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+  async scanLocalServerConfigs(agentUrl: string, scanDir: string, includeSystemPaths = true, token = '') {
+    const fd = new FormData();
+    fd.append('scan_dir', scanDir);
+    fd.append('include_system_paths', String(includeSystemPaths));
+    const headers: Record<string, string> = {};
+    if (token) headers['X-Agent-Token'] = token;
+    const res = await fetch(`${agentUrl.replace(/\/$/, '')}/defensive/scan-configs`, {
+      method: 'POST',
+      headers,
+      body: fd,
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.detail || 'No se pudo conectar con el Agente Local (verifica que esté encendido).');
+    }
+    return res.json() as Promise<{
+      server_name: string;
+      os_info: string;
+      scanned_directory: string;
+      files_collected: number;
+      secrets_scrubbed_locally: number;
+      files: { filename: string; content: string }[];
+      privacy_guarantee: string;
+    }>;
   },
 
   // Read-only Local Agent defensive checks
