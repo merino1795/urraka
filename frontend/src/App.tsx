@@ -590,7 +590,7 @@ export function App() {
               { id: 'questionnaire' as const, label: '1. Test Rápido y Fallos', icon: ClipboardCheck },
               { id: 'controls' as const, label: '2. Tareas y Pruebas', icon: ShieldCheck },
               { id: 'analyzer' as const, label: '3. Leer Archivos Grandes', icon: FileSearch },
-              { id: 'shield' as const, label: '4. Revisar Correos y Red', icon: Radar },
+              { id: 'shield' as const, label: '4. Correos, Red y Servidores', icon: Radar },
               { id: 'osint' as const, label: '5. Investigar Dominio (OSINT)', icon: Globe },
               { id: 'reports' as const, label: '6. Descargar Informe', icon: FileText },
               { id: 'saas' as const, label: 'Plan, Privacidad y Equipo', icon: Building2 },

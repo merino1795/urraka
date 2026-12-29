@@ -391,6 +391,34 @@ export interface TechAuditResult {
   nerdix_summary: string;
 }
 
+export interface ConfigAuditFinding {
+  rule_id: string;
+  line: number;
+  severity: 'critical' | 'high' | 'medium' | 'low';
+  category: string;
+  title: string;
+  line_preview: string;
+  plain_risk: string;
+  secure_fix: string;
+  mapped_controls: string[];
+}
+
+export interface ConfigAuditResult {
+  filename: string;
+  detected_type: string;
+  lines_scanned: number;
+  score: number;
+  grade: string;
+  findings_count: number;
+  critical_count: number;
+  high_count: number;
+  secrets_redacted_count: number;
+  findings: ConfigAuditFinding[];
+  mapped_controls: string[];
+  nerdix_summary: string;
+  provider_used: string;
+}
+
 export interface LocalHostPosture {
   hostname: string;
   os: string;

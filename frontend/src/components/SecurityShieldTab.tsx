@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  FileCode2,
   KeyRound,
   Loader2,
   MailWarning,
@@ -12,6 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { api } from '../api';
+import { ConfigAuditorPanel } from './ConfigAuditorPanel';
 import type {
   EmailAlert,
   LocalHostPosture,
@@ -43,7 +45,7 @@ const SAMPLE_NMAP = `21/tcp open ftp vsftpd 3.0.3
 6379/tcp open redis Redis 6.2.6`;
 
 export const SecurityShieldTab: React.FC<Props> = ({ auditId, storageConfig, readOnly }) => {
-  const [subTab, setSubTab] = useState<'email' | 'tech'>('email');
+  const [subTab, setSubTab] = useState<'email' | 'tech' | 'config'>('email');
 
   // Email Shield state
   const [alerts, setAlerts] = useState<EmailAlert[]>([]);
@@ -219,7 +221,7 @@ export const SecurityShieldTab: React.FC<Props> = ({ auditId, storageConfig, rea
           }`}
         >
           <MailWarning className="w-4 h-4" />
-          Escudo de Correo Anti-Phishing (EML + IMAP)
+          1. Revisar Correos Sospechosos
         </button>
         <button
           type="button"
@@ -231,7 +233,19 @@ export const SecurityShieldTab: React.FC<Props> = ({ auditId, storageConfig, rea
           }`}
         >
           <Radar className="w-4 h-4" />
-          Auditoría Técnica Defensiva (Puertos, Parches CVE e Higiene Local)
+          2. Revisar Puertos y Red
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('config')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold border transition ${
+            subTab === 'config'
+              ? 'bg-cyan-500 text-slate-950 border-cyan-400'
+              : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-600'
+          }`}
+        >
+          <FileCode2 className="w-4 h-4" />
+          3. Configuraciones de Servidor (SSH, Nginx, Docker, .env)
         </button>
       </div>
 
@@ -645,6 +659,8 @@ export const SecurityShieldTab: React.FC<Props> = ({ auditId, storageConfig, rea
           )}
         </div>
       )}
+
+      {subTab === 'config' && <ConfigAuditorPanel />}
     </div>
   );
 };

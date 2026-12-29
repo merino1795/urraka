@@ -7,6 +7,7 @@ import type {
   AuditProject,
   BillingOverview,
   CheckoutStartResponse,
+  ConfigAuditResult,
   ControlStatus,
   DocumentAnalysis,
   EmailAlert,
@@ -488,12 +489,25 @@ export const api = {
       { method: 'POST', body: JSON.stringify(body) }
     ),
 
-  // Defensive Technical Audit (Authorized Services / CVE Patch Check)
+  // Defensive Technical Audit (Authorized Services / CVE Patch Check / Server Config Hardening)
   analyzeServicesInventory: (asset_name: string, inventory_text: string) =>
     jsonRequest<TechAuditResult>('/api/v1/tech-audit/analyze-services', {
       method: 'POST',
       body: JSON.stringify({ asset_name, inventory_text }),
     }),
+  analyzeServerConfig: (filename: string, content: string) =>
+    jsonRequest<ConfigAuditResult>('/api/v1/tech-audit/analyze-config', {
+      method: 'POST',
+      body: JSON.stringify({ filename, content }),
+    }),
+  analyzeServerConfigFile: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return jsonRequest<ConfigAuditResult>('/api/v1/tech-audit/analyze-config-file', {
+      method: 'POST',
+      body: fd,
+    });
+  },
 
   // Read-only Local Agent defensive checks
   async getLocalHostPosture(agentUrl: string, token = ''): Promise<LocalHostPosture> {
