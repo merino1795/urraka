@@ -14,7 +14,7 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: LICENSE_SIGNING_PRIVATE_KEY
-        sync: false # Opcional: clave privada Ed25519 en base64url para firmar licencias Self-Hosted
+        value: "" # Opcional: si se deja vacío, Urraka deriva automáticamente el par Ed25519 desde SECRET_KEY
       - key: DATABASE_URL
         sync: false # Pega aquí tu connection string de Neon PostgreSQL (?sslmode=require)
       - key: CORS_ORIGINS
