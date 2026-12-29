@@ -1,0 +1,29 @@
+# Render Infrastructure-as-Code Blueprint (100% Free Tier + Neon PostgreSQL)
+services:
+  - type: web
+    name: urraka-saas
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEPLOYMENT_MODE
+        value: saas_demo
+      - key: SECRET_KEY
+        generateValue: true
+      - key: LICENSE_SIGNING_PRIVATE_KEY
+        sync: false # Opcional: clave privada Ed25519 en base64url para firmar licencias Self-Hosted
+      - key: DATABASE_URL
+        sync: false # Pega aquí tu connection string de Neon PostgreSQL (?sslmode=require)
+      - key: CORS_ORIGINS
+        value: https://urraka-saas.onrender.com
+      - key: STORAGE_BACKEND
+        value: database # Usa Neon PostgreSQL por defecto (o cambia a 's3' con Cloudflare R2/Supabase)
+      - key: MAX_UPLOAD_MB
+        value: "10"
+      - key: MAX_LARGE_ANALYSIS_MB
+        value: "500"
+      - key: AI_PROVIDER
+        value: local

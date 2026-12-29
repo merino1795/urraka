@@ -1,0 +1,47 @@
+# Configuración QLoRA 4-bit para especializar Qwen2.5-7B-Instruct como Nerdix
+# Compatible con Axolotl / HuggingFace TRL + Unsloth (1 GPU de 16-24 GB VRAM)
+
+base_model: Qwen/Qwen2.5-7B-Instruct
+model_type: AutoModelForCausalLM
+tokenizer_type: AutoTokenizer
+
+load_in_4bit: true
+bnb_4bit_quant_type: nf4
+bnb_4bit_use_double_quant: true
+bf16: true
+
+adapter: qlora
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.05
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - gate_proj
+  - up_proj
+  - down_proj
+
+datasets:
+  - path: ml-training/output/sft_train.jsonl
+    type: chat_template
+    chat_template: qwen25
+    field_messages: messages
+
+val_set_size: 0.1
+sequence_len: 4096
+sample_packing: true
+
+micro_batch_size: 2
+gradient_accumulation_steps: 8
+num_epochs: 3
+optimizer: paged_adamw_8bit
+lr_scheduler: cosine
+learning_rate: 0.0002
+warmup_ratio: 0.05
+weight_decay: 0.01
+
+output_dir: ./outputs/nerdix-auditor-7b-qlora
+save_strategy: epoch
+logging_steps: 10

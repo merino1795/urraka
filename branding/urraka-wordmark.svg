@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 136" width="560" height="136" role="img" aria-label="Urraka Wordmark">
+  <defs>
+    <linearGradient id="wmCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <clipPath id="wmShield">
+      <path d="M256 64 L412 120 L412 254 C412 350 344 416 256 452 C168 416 100 350 100 254 L100 120 Z"/>
+    </clipPath>
+    <clipPath id="wmEyeLens">
+      <circle cx="242" cy="212" r="54"/>
+    </clipPath>
+  </defs>
+  <rect width="560" height="136" rx="22" fill="#020617"/>
+  <g transform="translate(22, 14) scale(0.21)">
+    <g clip-path="url(#wmShield)">
+      <path d="M256 64 L412 120 L412 254 C412 350 344 416 256 452 C168 416 100 350 100 254 L100 120 Z" fill="#F1F5F9"/>
+      <g transform="translate(56, 36) scale(0.83)">
+        <path d="M188 182 L204 166 L220 156 L232 142 L248 152 L264 138 L278 152 L298 144 L306 164 L326 160 L330 182 L352 184 L348 206 L372 222 L364 244 L388 262 L380 286 L418 316 L450 374 L450 540 L256 540 L264 388 L244 428 L224 446 L214 390 L226 354 L208 318 L194 284 L178 248 L166 232 Z" fill="#020617"/>
+        <path d="M312 192 C338 190 364 206 370 232 C358 248 336 254 316 244 C322 232 332 224 328 214 Z" fill="#F8FAFC"/>
+        <path d="M222 318 L236 334 L250 320 L266 336 L284 318 L294 334 L298 520 L236 520 L224 394 Z" fill="#F8FAFC"/>
+        <path d="M194 182 C154 176 112 184 82 214 C116 218 158 218 192 216 Z" fill="#F8FAFC" stroke="#020617" stroke-width="14"/>
+        <path d="M188 218 C154 218 122 220 96 226 C126 244 162 248 192 242 Z" fill="#CBD5E1" stroke="#020617" stroke-width="12"/>
+        <path d="M224 334 L224 394 L236 520 C192 508 144 478 110 432 C80 392 74 344 94 308 C108 286 138 282 174 292 L172 340 C152 346 140 360 146 376 C152 390 172 388 188 368 C204 350 214 340 224 334 Z" fill="#020617"/>
+        <path d="M102 332 C92 370 106 418 146 456 C126 420 116 376 118 334 Z" fill="#F8FAFC"/>
+        <path d="M124 354 C118 392 140 434 182 462 C158 430 142 394 140 356 Z" fill="#22D3EE"/>
+        <line x1="208" y1="258" x2="164" y2="368" stroke="#020617" stroke-width="26" stroke-linecap="round"/>
+        <line x1="208" y1="258" x2="164" y2="368" stroke="#F8FAFC" stroke-width="14" stroke-linecap="round"/>
+        <path d="M94 316 C102 288 134 278 176 290 L214 304 L194 314 L210 326 L186 334 L198 346 C166 346 134 338 108 326 C98 322 92 320 94 316 Z" fill="#020617"/>
+        <path d="M118 296 L196 306 L176 314 L112 306 Z" fill="#F8FAFC"/>
+        <path d="M122 314 L192 326 L172 332 L116 322 Z" fill="#22D3EE"/>
+        <g clip-path="url(#wmEyeLens)">
+          <circle cx="242" cy="212" r="54" fill="#F8FAFC"/>
+          <circle cx="242" cy="212" r="30" fill="#22D3EE" stroke="#020617" stroke-width="6"/>
+          <circle cx="240" cy="212" r="14" fill="#020617"/>
+          <circle cx="250" cy="201" r="6" fill="#FFFFFF"/>
+        </g>
+        <circle cx="242" cy="212" r="55" fill="none" stroke="#22D3EE" stroke-width="14"/>
+      </g>
+    </g>
+    <path d="M256 64 L412 120 L412 254 C412 350 344 416 256 452 C168 416 100 350 100 254 L100 120 Z" fill="none" stroke="url(#wmCyan)" stroke-width="16" stroke-linejoin="round"/>
+  </g>
+  <text x="148" y="78" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="56" font-weight="900" letter-spacing="3" fill="#F8FAFC">URRA<tspan fill="url(#wmCyan)">KA</tspan></text>
+  <text x="150" y="106" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600" letter-spacing="2.8" fill="#94A3B8">CYBERSECURITY COMPLIANCE · POWERED BY NERDIX</text>
+</svg>

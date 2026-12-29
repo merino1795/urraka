@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Logo Urraka - Busto de Urraca estilo Inscryption dentro del escudo con lupa">
+  <defs>
+    <linearGradient id="bgCard" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <linearGradient id="shieldCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#67E8F9"/>
+      <stop offset="55%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="parchmentIce" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <clipPath id="shieldBustClip">
+      <path d="M256 64 L412 120 L412 254 C412 350 344 416 256 452 C168 416 100 350 100 254 L100 120 Z"/>
+    </clipPath>
+    <clipPath id="bustLensClip">
+      <circle cx="242" cy="212" r="54"/>
+    </clipPath>
+    <filter id="cyanGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="6.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Dark Squircle Card Backdrop -->
+  <rect x="16" y="16" width="480" height="480" rx="96" fill="url(#bgCard)" stroke="#1E293B" stroke-width="5"/>
+  <!-- Inscryption-inspired notched frame -->
+  <path d="M72 42 H440 L470 72 V440 L440 470 H72 L42 440 V72 Z"
+        fill="none" stroke="#334155" stroke-width="2.5" opacity="0.7"/>
+
+  <!-- === EVERYTHING CLEANLY FRAMED INSIDE THE SHIELD === -->
+  <g clip-path="url(#shieldBustClip)">
+    <!-- Light carved woodcut backdrop inside shield -->
+    <path d="M256 64 L412 120 L412 254 C412 350 344 416 256 452 C168 416 100 350 100 254 L100 120 Z"
+          fill="url(#parchmentIce)"/>
+    <g stroke="#94A3B8" stroke-width="2" opacity="0.28">
+      <line x1="100" y1="138" x2="210" y2="138"/>
+      <line x1="330" y1="156" x2="412" y2="156"/>
+      <line x1="100" y1="318" x2="178" y2="318"/>
+      <line x1="110" y1="348" x2="190" y2="348"/>
+    </g>
+
+    <!-- Zoomed-out Magpie Bust + Complete Uncut Beak + Magnifying Glass neatly inside the shield -->
+    <g transform="translate(56, 36) scale(0.83)">
+      <!-- Main Bold Black-Ink Ruffled Magpie Bust -->
+      <path d="M188 182
+               L204 166 L220 156 L232 142 L248 152 L264 138 L278 152
+               L298 144 L306 164 L326 160 L330 182 L352 184 L348 206
+               L372 222 L364 244 L388 262 L380 286 L418 316 L450 374
+               L450 540 L256 540 L264 388 L244 428 L224 446
+               L214 390 L226 354 L208 318 L194 284 L178 248 L166 232 Z"
+            fill="#020617" stroke="#020617" stroke-width="6" stroke-linejoin="round"/>
+
+      <!-- Signature White Magpie Shoulder Patch -->
+      <path d="M312 192
+               C338 190 364 206 370 232
+               C358 248 336 254 316 244
+               C322 232 332 224 328 214
+               C318 210 310 202 312 192 Z"
+            fill="#F8FAFC" stroke="#020617" stroke-width="6" stroke-linejoin="round"/>
+
+      <!-- Signature White Magpie Chest Patch -->
+      <path d="M222 318
+               L236 334 L250 320 L266 336 L284 318 L294 334
+               L298 520 L236 520 L224 394 Z"
+            fill="#F8FAFC" stroke="#020617" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M242 356 C258 370 272 368 282 354 C280 384 268 408 244 416 Z" fill="#020617"/>
+      <circle cx="272" cy="414" r="7" fill="#020617"/>
+
+      <!-- Full Curved Magpie Beak comfortably INSIDE the left shield margin! -->
+      <path d="M194 182 C154 176 112 184 82 214 C116 218 158 218 192 216 Z"
+            fill="#F8FAFC" stroke="#020617" stroke-width="11" stroke-linejoin="round"/>
+      <path d="M188 218 C154 218 122 220 96 226 C126 244 162 248 192 242 Z"
+            fill="#CBD5E1" stroke="#020617" stroke-width="10" stroke-linejoin="round"/>
+      <line x1="100" y1="220" x2="188" y2="218" stroke="#020617" stroke-width="7" stroke-linecap="round"/>
+
+      <!-- === MAGPIE WING: FLOWS DOWN FROM BODY FILLING LOWER-LEFT -> UP OUTER ARCH -> FOLDED RIGHT OVER HANDLE === -->
+      <!-- 1. Full anatomical wing base descending from chest/body, filling lower-left shield curve & rising on the left -->
+      <path d="M224 334
+               L224 394 L236 520
+               C192 508 144 478 110 432
+               C80 392 74 344 94 308
+               C108 286 138 282 174 292
+               L172 340
+               C152 346 140 360 146 376
+               C152 390 172 388 188 368
+               C204 350 214 340 224 334 Z"
+            fill="#020617" stroke="#020617" stroke-width="5" stroke-linejoin="round"/>
+      <!-- Carved white & cyan magpie wing feathers sweeping along the lower-left bend -->
+      <path d="M102 332 C92 370 106 418 146 456 C126 420 116 376 118 334 Z" fill="#F8FAFC"/>
+      <path d="M124 354 C118 392 140 434 182 462 C158 430 142 394 140 356 Z" fill="#22D3EE" opacity="0.92"/>
+      <path d="M214 374 C202 408 186 436 164 452 C188 446 208 422 220 388 Z" fill="#F8FAFC" opacity="0.88"/>
+
+      <!-- 2. Magnifying Glass Handle passing behind the folded upper wingtip -->
+      <line x1="208" y1="258" x2="164" y2="368" stroke="#020617" stroke-width="26" stroke-linecap="round"/>
+      <line x1="208" y1="258" x2="164" y2="368" stroke="#F8FAFC" stroke-width="14" stroke-linecap="round"/>
+      <line x1="203" y1="270" x2="195" y2="290" stroke="#22D3EE" stroke-width="14" stroke-linecap="butt"/>
+
+      <!-- 3. Upper Wingtip FOLDING RIGHT OVER THE HANDLE (sleek tapered magpie primary feathers) -->
+      <path d="M94 316
+               C102 288 134 278 176 290
+               L214 304 L194 314
+               L210 326 L186 334
+               L198 346
+               C166 346 134 338 108 326
+               C98 322 92 320 94 316 Z"
+            fill="#020617" stroke="#020617" stroke-width="4" stroke-linejoin="round"/>
+      <!-- Sleek tapered white & cyan feather blades angled along the folded wingtip -->
+      <path d="M118 296 L196 306 L176 314 L112 306 Z" fill="#F8FAFC"/>
+      <path d="M122 314 L192 326 L172 332 L116 322 Z" fill="#22D3EE" opacity="0.92"/>
+
+      <!-- Magnified Intense Inscryption Eye Inside the Lens -->
+      <g clip-path="url(#bustLensClip)">
+        <circle cx="242" cy="212" r="54" fill="#F8FAFC"/>
+        <g stroke="#020617" stroke-width="3.5" stroke-linecap="round" opacity="0.75">
+          <line x1="242" y1="156" x2="242" y2="172"/>
+          <line x1="204" y1="176" x2="216" y2="188"/>
+          <line x1="280" y1="176" x2="268" y2="188"/>
+          <line x1="196" y1="224" x2="210" y2="220"/>
+          <line x1="288" y1="224" x2="274" y2="220"/>
+          <line x1="242" y1="268" x2="242" y2="252"/>
+        </g>
+        <circle cx="242" cy="212" r="30" fill="url(#shieldCyan)" stroke="#020617" stroke-width="5" filter="url(#cyanGlow)"/>
+        <circle cx="240" cy="212" r="14" fill="#020617"/>
+        <circle cx="250" cy="201" r="6" fill="#FFFFFF"/>
+        <path d="M196 184 L240 156 L256 164 L204 200 Z" fill="#FFFFFF" opacity="0.45"/>
+      </g>
+
+      <!-- Magnifying Glass Ring -->
+      <circle cx="242" cy="212" r="55" fill="none" stroke="#020617" stroke-width="18"/>
+      <circle cx="242" cy="212" r="55" fill="none" stroke="#22D3EE" stroke-width="9" filter="url(#cyanGlow)"/>
+      <circle cx="242" cy="212" r="47" fill="none" stroke="#F8FAFC" stroke-width="2.5"/>
+    </g>
+  </g>
+
+  <!-- === OUTER CARVED SHIELD BORDER === -->
+  <path d="M256 64 L412 120 L412 254 C412 350 344 416 256 452 C168 416 100 350 100 254 L100 120 Z"
+        fill="none" stroke="#020617" stroke-width="18" stroke-linejoin="round"/>
+  <path d="M256 64 L412 120 L412 254 C412 350 344 416 256 452 C168 416 100 350 100 254 L100 120 Z"
+        fill="none" stroke="url(#shieldCyan)" stroke-width="10" stroke-linejoin="round" filter="url(#cyanGlow)"/>
+</svg>

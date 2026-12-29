@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="fC" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <clipPath id="fShield">
+      <path d="M32 6 L53 14 L53 32 C53 45 44 53 32 58 C20 53 11 45 11 32 L11 14 Z"/>
+    </clipPath>
+    <clipPath id="fEyeLens">
+      <circle cx="32" cy="26" r="7.5"/>
+    </clipPath>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#020617"/>
+  <g clip-path="url(#fShield)">
+    <rect width="64" height="64" fill="#F1F5F9"/>
+    <!-- Zoomed-out Magpie Bust with beak fully inside shield -->
+    <path d="M25 22 L30 17 L36 16 L43 19 L48 26 L54 38 L56 62 L35 62 L31 46 L25 34 Z" fill="#020617"/>
+    <path d="M41 25 C46 25 49 28 49 32 C46 34 42 34 40 31 Z" fill="#F8FAFC"/>
+    <path d="M30 41 L39 41 L40 60 L31 60 Z" fill="#F8FAFC"/>
+    <!-- Full beak inside shield -->
+    <path d="M26 23 C21 22 17 23 14 27 C18 28 22 28 26 27 Z" fill="#F8FAFC" stroke="#020617" stroke-width="2"/>
+    <path d="M25 28 C21 28 18 28 15 29 C19 31 23 31 26 30 Z" fill="#CBD5E1" stroke="#020617" stroke-width="1.8"/>
+    <!-- Full wing flowing down from body filling lower-left, rising left, folding right over handle -->
+    <path d="M30 41 L31 60 C24 58 18 53 15 47 C13 43 13 38 15 36 C17 34 20 34 23 35 L23 41 C21 42 20 45 22 46 C24 46 27 43 30 41 Z" fill="#020617"/>
+    <path d="M17 41 C16 45 18 50 22 53 C20 49 19 45 19 41 Z" fill="#22D3EE"/>
+    <line x1="28" y1="32" x2="23" y2="44" stroke="#020617" stroke-width="4" stroke-linecap="round"/>
+    <line x1="28" y1="32" x2="23" y2="44" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round"/>
+    <path d="M15 38 C16 35 20 34 28 37 L27 42 C22 42 18 41 15 38 Z" fill="#020617"/>
+    <path d="M18 37 L27 39 L24 40 L17 39 Z" fill="#22D3EE"/>
+    <g clip-path="url(#fEyeLens)">
+      <circle cx="32" cy="26" r="7.5" fill="#F8FAFC"/>
+      <circle cx="32" cy="26" r="4.3" fill="#22D3EE" stroke="#020617" stroke-width="1"/>
+      <circle cx="31.5" cy="26" r="2" fill="#020617"/>
+      <circle cx="33" cy="24.5" r="1" fill="#FFFFFF"/>
+    </g>
+    <circle cx="32" cy="26" r="7.8" fill="none" stroke="#22D3EE" stroke-width="2.2"/>
+  </g>
+  <path d="M32 6 L53 14 L53 32 C53 45 44 53 32 58 C20 53 11 45 11 32 L11 14 Z"
+        fill="none" stroke="url(#fC)" stroke-width="2.8" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,63 @@
+# ==============================================================================
+# Urraka Enterprise Self-Hosted Stack (Servidor Privado del Cliente)
+# 100% de los datos, BD PostgreSQL, evidencias e IA viven en la red del cliente.
+# La suscripción se controla mediante licencia firmada Ed25519 + heartbeat.
+# ==============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: urraka
+      POSTGRES_USER: urraka
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD en .env}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U urraka"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  urraka:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      APP_ENV: production
+      DEPLOYMENT_MODE: self_hosted
+      SECRET_KEY: ${SECRET_KEY:?Genera una SECRET_KEY aleatoria de >=32 chars}
+      DATABASE_URL: postgresql+psycopg://urraka:${POSTGRES_PASSWORD}@postgres:5432/urraka
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000}
+      STORAGE_BACKEND: local
+      LOCAL_STORAGE_DIR: /data/evidences
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+      MAX_LARGE_ANALYSIS_MB: ${MAX_LARGE_ANALYSIS_MB:-1024}
+      # Control criptográfico de suscripción (clave pública del proveedor + licencia firmada)
+      LICENSE_PUBLIC_KEY: ${LICENSE_PUBLIC_KEY:?Pega aquí la clave pública Ed25519 de Urraka}
+      LICENSE_KEY: ${LICENSE_KEY:-}
+      LICENSE_SERVER_URL: ${LICENSE_SERVER_URL:-https://urraka-saas.onrender.com}
+    volumes:
+      - evidence_vault:/data/evidences
+
+  # IA Local 100% privada opcional dentro del mismo servidor corporativo
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["with-local-ai"]
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+
+volumes:
+  pg_data:
+  evidence_vault:
+  ollama_models:

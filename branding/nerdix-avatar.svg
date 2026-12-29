@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Logo Nerdix - Gafas cuadradas rotas en el puente reparadas con cinta">
+  <defs>
+    <linearGradient id="ngBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="55%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <linearGradient id="ngRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A78BFA"/>
+      <stop offset="50%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="glassLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0.88"/>
+    </linearGradient>
+    <linearGradient id="glassRight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0.88"/>
+    </linearGradient>
+    <linearGradient id="whiteTape" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <filter id="ngGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Clean Dark Squircle Backdrop -->
+  <rect x="20" y="20" width="472" height="472" rx="116" fill="url(#ngBg)" stroke="url(#ngRim)" stroke-width="10"/>
+
+  <!-- Side Temple Hinges -->
+  <rect x="42" y="220" width="32" height="32" rx="7" fill="#020617" stroke="#64748B" stroke-width="4"/>
+  <circle cx="56" cy="236" r="4.5" fill="#22D3EE"/>
+  <rect x="438" y="220" width="32" height="32" rx="7" fill="#020617" stroke="#64748B" stroke-width="4"/>
+  <circle cx="456" cy="236" r="4.5" fill="#A78BFA"/>
+
+  <!-- Broken Bridge Crack Underneath -->
+  <path d="M226 236 L246 226 L262 246 L286 234" fill="none" stroke="#020617" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M226 236 L246 226 L262 246 L286 234" fill="none" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- === LEFT THICK SQUARE NERD FRAME === -->
+  <rect x="64" y="176" width="172" height="168" rx="22" fill="#020617" stroke="url(#ngRim)" stroke-width="10" filter="url(#ngGlow)"/>
+  <rect x="78" y="190" width="144" height="140" rx="12" fill="url(#glassLeft)" stroke="#020617" stroke-width="12"/>
+  <!-- Crisp glass glare streaks -->
+  <polygon points="94,202 138,202 94,268" fill="#FFFFFF" opacity="0.32"/>
+  <polygon points="152,202 174,202 94,316 94,286" fill="#67E8F9" opacity="0.20"/>
+
+  <!-- === RIGHT THICK SQUARE NERD FRAME === -->
+  <rect x="276" y="176" width="172" height="168" rx="22" fill="#020617" stroke="url(#ngRim)" stroke-width="10" filter="url(#ngGlow)"/>
+  <rect x="290" y="190" width="144" height="140" rx="12" fill="url(#glassRight)" stroke="#020617" stroke-width="12"/>
+  <!-- Crisp glass glare streaks -->
+  <polygon points="306,202 350,202 306,268" fill="#FFFFFF" opacity="0.32"/>
+  <polygon points="364,202 386,202 306,316 306,286" fill="#C4B5FD" opacity="0.22"/>
+
+  <!-- === CLASSIC WHITE ADHESIVE TAPE WRAPPED AROUND THE BROKEN BRIDGE === -->
+  <!-- Shadow beneath tape -->
+  <rect x="230" y="196" width="56" height="82" rx="7" fill="#020617" opacity="0.55" transform="rotate(-5 256 237)"/>
+  <!-- Back overlapping tape layer -->
+  <rect x="228" y="198" width="54" height="74" rx="6" fill="#CBD5E1" stroke="#64748B" stroke-width="3" transform="rotate(-7 256 235)"/>
+  <!-- Front crisp white wrapped tape -->
+  <rect x="231" y="194" width="50" height="82" rx="6" fill="url(#whiteTape)" stroke="#64748B" stroke-width="3" transform="rotate(4 256 235)"/>
+  <!-- Authentic wrapped adhesive tape crease lines -->
+  <g stroke="#94A3B8" stroke-width="2.6" opacity="0.8" transform="rotate(4 256 235)">
+    <line x1="234" y1="216" x2="278" y2="211"/>
+    <line x1="234" y1="236" x2="278" y2="241"/>
+    <line x1="234" y1="256" x2="278" y2="252"/>
+  </g>
+  <line x1="238" y1="200" x2="238" y2="268" stroke="#FFFFFF" stroke-width="3.5" opacity="0.9" transform="rotate(4 256 235)"/>
+</svg>

@@ -1,0 +1,205 @@
+"""Multi-tenant SaaS Workspace, Team RBAC & Subscription Plan endpoints."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import AuditControl, AuditProject, Evidence, SAAS_PLANS, Tenant, User
+from app.schemas import (
+    TenantMemberCreate,
+    TenantMemberUpdate,
+    TenantOut,
+    TenantPlanUpdate,
+    TenantUsageOut,
+    UserOut,
+)
+from app.security import (
+    get_client_ip,
+    get_current_user,
+    hash_password,
+    record_audit_log,
+    require_tenant_admin,
+    validate_password_strength,
+)
+
+router = APIRouter(prefix="/api/v1/tenant", tags=["SaaS Multi-Tenant y Equipo"])
+
+
+def compute_tenant_usage(db: Session, tenant_id: str) -> TenantUsageOut:
+    audits_used = (
+        db.scalar(select(func.count()).select_from(AuditProject).where(AuditProject.tenant_id == tenant_id))
+        or 0
+    )
+    members_used = (
+        db.scalar(select(func.count()).select_from(User).where(User.tenant_id == tenant_id, User.is_active.is_(True)))
+        or 0
+    )
+    storage_bytes = (
+        db.scalar(
+            select(func.coalesce(func.sum(Evidence.size_bytes), 0))
+            .join(AuditControl, Evidence.audit_control_id == AuditControl.id)
+            .join(AuditProject, AuditControl.audit_id == AuditProject.id)
+            .where(AuditProject.tenant_id == tenant_id)
+        )
+        or 0
+    )
+    tenant = db.get(Tenant, tenant_id)
+    return TenantUsageOut(
+        audits_used=audits_used,
+        members_used=members_used,
+        storage_used_mb=round(storage_bytes / (1024 * 1024), 2),
+        ai_used_count=tenant.ai_used_count if tenant else 0,
+    )
+
+
+def serialize_tenant(db: Session, tenant: Tenant) -> TenantOut:
+    return TenantOut(
+        id=tenant.id,
+        name=tenant.name,
+        slug=tenant.slug,
+        plan=tenant.plan,
+        plan_label=str(SAAS_PLANS.get(tenant.plan, SAAS_PLANS["free"])["label"]),
+        max_audits=tenant.max_audits,
+        max_storage_mb=tenant.max_storage_mb,
+        max_members=tenant.max_members,
+        ai_monthly_quota=tenant.ai_monthly_quota,
+        created_at=tenant.created_at,
+        usage=compute_tenant_usage(db, tenant.id),
+    )
+
+
+@router.get("", response_model=TenantOut)
+def get_my_tenant(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    tenant = db.get(Tenant, current_user.tenant_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Workspace no encontrado.")
+    return serialize_tenant(db, tenant)
+
+
+@router.patch("/plan", response_model=TenantOut)
+def update_tenant_plan(
+    payload: TenantPlanUpdate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_tenant_admin(current_user)
+    tenant = db.get(Tenant, current_user.tenant_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Workspace no encontrado.")
+
+    plan_cfg = SAAS_PLANS[payload.plan]
+    tenant.plan = payload.plan
+    tenant.max_audits = int(plan_cfg["max_audits"])
+    tenant.max_storage_mb = int(plan_cfg["max_storage_mb"])
+    tenant.max_members = int(plan_cfg["max_members"])
+    tenant.ai_monthly_quota = int(plan_cfg["ai_monthly_quota"])
+
+    record_audit_log(
+        db,
+        action="tenant.plan_updated",
+        resource_type="tenant",
+        resource_id=tenant.id,
+        details=f"Plan SaaS actualizado a {payload.plan.upper()}",
+        user=current_user,
+        ip_address=get_client_ip(request),
+    )
+    db.commit()
+    db.refresh(tenant)
+    return serialize_tenant(db, tenant)
+
+
+@router.get("/members", response_model=list[UserOut])
+def list_tenant_members(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    members = db.scalars(
+        select(User).where(User.tenant_id == current_user.tenant_id).order_by(User.created_at.asc())
+    ).all()
+    return [UserOut.model_validate(m) for m in members]
+
+
+@router.post("/members", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+def add_tenant_member(
+    payload: TenantMemberCreate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_tenant_admin(current_user)
+    tenant = db.get(Tenant, current_user.tenant_id)
+    usage = compute_tenant_usage(db, current_user.tenant_id)
+    if tenant and usage.members_used >= tenant.max_members:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"Límite de miembros alcanzado ({tenant.max_members}) para el plan {tenant.plan.upper()}. Actualiza el plan.",
+        )
+
+    email = payload.email.lower().strip()
+    validate_password_strength(payload.password)
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(status_code=409, detail="Ese correo ya está registrado.")
+
+    member = User(
+        tenant_id=current_user.tenant_id,
+        email=email,
+        full_name=payload.full_name.strip(),
+        organization=tenant.name if tenant else current_user.organization,
+        role=payload.role,
+        password_hash=hash_password(payload.password),
+    )
+    db.add(member)
+    db.flush()
+
+    record_audit_log(
+        db,
+        action="tenant.member_added",
+        resource_type="user",
+        resource_id=member.id,
+        details=f"Miembro {member.email} añadido con rol {member.role}",
+        user=current_user,
+        ip_address=get_client_ip(request),
+    )
+    db.commit()
+    db.refresh(member)
+    return UserOut.model_validate(member)
+
+
+@router.patch("/members/{member_id}", response_model=UserOut)
+def update_tenant_member(
+    member_id: str,
+    payload: TenantMemberUpdate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_tenant_admin(current_user)
+    member = db.get(User, member_id)
+    if not member or member.tenant_id != current_user.tenant_id:
+        raise HTTPException(status_code=404, detail="Miembro no encontrado en tu organización.")
+    if member.role == "owner" and current_user.role != "owner":
+        raise HTTPException(status_code=403, detail="Solo el propietario puede modificar al propietario.")
+
+    updates = payload.model_dump(exclude_unset=True)
+    for k, v in updates.items():
+        setattr(member, k, v)
+
+    record_audit_log(
+        db,
+        action="tenant.member_updated",
+        resource_type="user",
+        resource_id=member.id,
+        details=f"Miembro {member.email} actualizado ({updates})",
+        user=current_user,
+        ip_address=get_client_ip(request),
+    )
+    db.commit()
+    db.refresh(member)
+    return UserOut.model_validate(member)
