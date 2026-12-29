@@ -3,7 +3,7 @@ import {
   AlertTriangle,
   Building2,
   ClipboardCheck,
-  Cpu,
+  Crown,
   Download,
   FileSearch,
   FileText,
@@ -27,6 +27,7 @@ import { AuthScreen } from './components/AuthScreen';
 import { BeginnerGuideBanner } from './components/BeginnerGuideBanner';
 import { ControlDrawer } from './components/ControlDrawer';
 import { MassiveAnalyzerTab } from './components/MassiveAnalyzerTab';
+import { PlatformAdminTab } from './components/PlatformAdminTab';
 import { QuestionnaireTab } from './components/QuestionnaireTab';
 import { SaaSWorkspaceTab } from './components/SaaSWorkspaceTab';
 import { SecurityShieldTab } from './components/SecurityShieldTab';
@@ -40,7 +41,15 @@ import type {
   UserAIConfig,
 } from './types';
 
-type ActiveTab = 'questionnaire' | 'controls' | 'analyzer' | 'shield' | 'reports' | 'saas';
+type ActiveTab = 'questionnaire' | 'controls' | 'analyzer' | 'shield' | 'reports' | 'saas' | 'platform_admin';
+
+const CLIENT_ROLE_LABEL: Record<string, string> = {
+  owner: 'Cliente · Responsable',
+  admin: 'Cliente · Admin Empresa',
+  dpo: 'Cliente · DPO',
+  auditor: 'Cliente · Auditor',
+  viewer: 'Cliente · Solo Lectura',
+};
 
 const STATUS_BADGE: Record<string, string> = {
   compliant: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
@@ -69,6 +78,7 @@ export function App() {
   const [selectedControlId, setSelectedControlId] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('questionnaire');
+  const [openQuestionnaireModal, setOpenQuestionnaireModal] = useState(false);
   const [beginnerMode, setBeginnerMode] = useState<boolean>(() => {
     const saved = localStorage.getItem('urraka_beginner_mode');
     return saved === null ? true : saved === 'true';
@@ -141,6 +151,9 @@ export function App() {
       try {
         const me = await api.me();
         setUser(me);
+        if (me.is_platform_admin) {
+          setActiveTab('platform_admin');
+        }
         await loadWorkspaceData(false);
       } catch {
         clearStoredTokens();
@@ -154,6 +167,11 @@ export function App() {
   const handleAuthenticated = async (loggedUser: User, verifyCode?: string) => {
     setUser(loggedUser);
     if (verifyCode) setDemoVerifyCode(verifyCode);
+    if (loggedUser.is_platform_admin) {
+      setActiveTab('platform_admin');
+    } else {
+      setActiveTab('questionnaire');
+    }
     await loadWorkspaceData(true);
   };
 
@@ -310,14 +328,22 @@ export function App() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-extrabold text-white tracking-tight">Urraka</span>
-                {tenant && (
-                  <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-bold uppercase">
-                    {tenant.plan}
+                {user.is_platform_admin ? (
+                  <span className="px-2 py-0.5 rounded bg-violet-500/20 border border-violet-500/40 text-violet-200 text-[10px] font-bold uppercase">
+                    Operador SuperAdmin
                   </span>
+                ) : (
+                  tenant && (
+                    <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-bold uppercase">
+                      {tenant.plan}
+                    </span>
+                  )
                 )}
               </div>
               <div className="text-[11px] text-slate-400">
-                {tenant?.name || user.organization} · {user.full_name} ({user.role})
+                {user.is_platform_admin
+                  ? `Consola Plataforma Urraka · ${user.full_name} (Zero-Access)`
+                  : `${tenant?.name || user.organization} · ${user.full_name} (${CLIENT_ROLE_LABEL[user.role] || user.role})`}
               </div>
             </div>
           </div>
@@ -442,14 +468,6 @@ export function App() {
               </span>
             </span>
             <button
-              onClick={() => setActiveTab('saas')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 hover:border-emerald-400 text-xs font-semibold text-emerald-300 transition"
-              title="Configurar Soberanía de Almacenamiento y Privacidad RGPD"
-            >
-              Bóveda: {storageConfig?.mode || 'saas_cloud'}
-            </button>
-
-            <button
               onClick={() => {
                 setAiLoginPrompt(false);
                 setAiModalOpen(true);
@@ -475,7 +493,7 @@ export function App() {
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto w-full px-4 py-6 flex-1 space-y-6">
-        {beginnerMode && (
+        {beginnerMode && activeTab !== 'platform_admin' && (
           <BeginnerGuideBanner
             audit={selectedAudit}
             aiConfig={aiConfig}
@@ -483,6 +501,14 @@ export function App() {
             onOpenAI={() => {
               setAiLoginPrompt(false);
               setAiModalOpen(true);
+            }}
+            onOpenQuestionnaire={() => {
+              if (!selectedAudit) {
+                setNewAuditOpen(true);
+                return;
+              }
+              setActiveTab('questionnaire');
+              setOpenQuestionnaireModal(true);
             }}
             onGoTab={(t) => setActiveTab(t)}
           />
@@ -528,18 +554,25 @@ export function App() {
           {/* Navigation Tabs */}
           <div className="flex flex-wrap gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
             {[
+              ...(user.is_platform_admin
+                ? [{ id: 'platform_admin' as const, label: 'SuperAdmin SaaS', icon: Crown }]
+                : []),
               { id: 'questionnaire' as const, label: 'Cuestionario y Brechas', icon: ClipboardCheck },
               { id: 'controls' as const, label: 'Controles y Evidencias', icon: ShieldCheck },
               { id: 'analyzer' as const, label: 'Analizador +55k págs', icon: FileSearch },
               { id: 'shield' as const, label: 'Escudo Técnico y Correo', icon: Radar },
               { id: 'reports' as const, label: 'Informes PDF/DOCX', icon: FileText },
-              { id: 'saas' as const, label: 'SaaS Equipo y Logs', icon: Building2 },
+              { id: 'saas' as const, label: 'Suscripción, Bóveda y Equipo', icon: Building2 },
             ].map((t) => (
               <button
                 key={t.id}
                 onClick={() => setActiveTab(t.id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                  activeTab === t.id ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                  activeTab === t.id
+                    ? t.id === 'platform_admin'
+                      ? 'bg-violet-500 text-white'
+                      : 'bg-cyan-500 text-slate-950'
+                    : 'text-slate-400 hover:text-white'
                 }`}
               >
                 <t.icon className="w-3.5 h-3.5" />
@@ -550,7 +583,7 @@ export function App() {
         </div>
 
         {/* Empty state when no audits */}
-        {!selectedAudit && activeTab !== 'saas' && activeTab !== 'shield' ? (
+        {!selectedAudit && activeTab !== 'saas' && activeTab !== 'shield' && activeTab !== 'platform_admin' ? (
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-12 text-center space-y-4">
             <ShieldCheck className="w-12 h-12 text-cyan-400 mx-auto" />
             <h2 className="text-xl font-bold text-white">Crea tu primera auditoría normativa</h2>
@@ -570,7 +603,7 @@ export function App() {
         ) : (
           <>
             {/* KPI Bar when an audit is selected */}
-            {selectedAudit && activeTab !== 'saas' && activeTab !== 'shield' && (
+            {selectedAudit && activeTab !== 'saas' && activeTab !== 'shield' && activeTab !== 'platform_admin' && (
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                 <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
                   <div className="text-[11px] text-slate-400">Cumplimiento Global</div>
@@ -603,6 +636,8 @@ export function App() {
                 audit={selectedAudit}
                 beginnerMode={beginnerMode}
                 readOnly={readOnly}
+                autoOpenModal={openQuestionnaireModal}
+                onModalHandled={() => setOpenQuestionnaireModal(false)}
                 onUpdated={refreshSelectedAudit}
                 onJumpToControl={(ctrlId) => {
                   setSelectedControlId(ctrlId);
@@ -809,7 +844,7 @@ export function App() {
               </div>
             )}
 
-            {/* TAB 4: SAAS MULTI-TENANT WORKSPACE, BYOS & RGPD */}
+            {/* TAB 4: SAAS MULTI-TENANT WORKSPACE, BILLING, BYOS & RGPD */}
             {activeTab === 'saas' && (
               <SaaSWorkspaceTab
                 user={user}
@@ -820,6 +855,9 @@ export function App() {
                 onAccountErased={handleLogout}
               />
             )}
+
+            {/* TAB 5: PLATFORM SUPERADMIN (ZERO-ACCESS PRIVACY WALL) */}
+            {activeTab === 'platform_admin' && user.is_platform_admin && <PlatformAdminTab />}
           </>
         )}
       </main>

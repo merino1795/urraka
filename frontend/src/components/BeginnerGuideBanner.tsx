@@ -13,6 +13,7 @@ interface Props {
   aiConfig: UserAIConfig | null;
   onCreateAudit: () => void;
   onOpenAI: () => void;
+  onOpenQuestionnaire: () => void;
   onGoTab: (tab: 'questionnaire' | 'controls' | 'analyzer' | 'reports' | 'saas') => void;
 }
 
@@ -21,6 +22,7 @@ export const BeginnerGuideBanner: React.FC<Props> = ({
   aiConfig,
   onCreateAudit,
   onOpenAI,
+  onOpenQuestionnaire,
   onGoTab,
 }) => {
   const controls = audit?.controls || [];
@@ -50,8 +52,8 @@ export const BeginnerGuideBanner: React.FC<Props> = ({
       title: 'Responde el Cuestionario Guiado',
       done: controls.length > 0 && answered >= Math.ceil(controls.length * 0.5),
       tip: `No hace falta tener todos los documentos hoy. Responde Sí / Parcial / No a las preguntas (${answered}/${controls.length} respondidas) y Urraka te dirá qué normativas fallan y por qué.`,
-      actionLabel: 'Ir al Cuestionario',
-      onClick: () => onGoTab('questionnaire'),
+      actionLabel: 'Abrir Cuestionario Guiado',
+      onClick: onOpenQuestionnaire,
     },
     {
       num: 4,

@@ -41,7 +41,9 @@ ALLOWED_ORIGINS = [
     if o.strip()
 ]
 MAX_VAULT_FILE_BYTES = int(os.getenv("URRAKA_MAX_FILE_MB", "50")) * 1024 * 1024
-MAX_SCAN_BYTES = int(os.getenv("URRAKA_MAX_SCAN_MB", "1024")) * 1024 * 1024  # Up to 1 GB locally!
+# 0 = unlimited; default 20 GB (20480 MB) so 55,000+ page multi-GB forensic PDFs scan seamlessly in O(1) RAM
+_MAX_SCAN_MB = int(os.getenv("URRAKA_MAX_SCAN_MB", "20480"))
+MAX_SCAN_BYTES = _MAX_SCAN_MB * 1024 * 1024 if _MAX_SCAN_MB > 0 else 0
 
 ALLOWED_EXTS: dict[str, tuple[str, str]] = {
     ".png": ("image/png", "image"),
@@ -275,7 +277,7 @@ def create_agent_app() -> FastAPI:
                     if not chunk:
                         break
                     total_bytes += len(chunk)
-                    if total_bytes > MAX_SCAN_BYTES:
+                    if MAX_SCAN_BYTES > 0 and total_bytes > MAX_SCAN_BYTES:
                         raise HTTPException(status_code=413, detail="Archivo supera el límite local configurado.")
                     hasher.update(chunk)
                     out.write(chunk)
@@ -340,6 +342,85 @@ def create_agent_app() -> FastAPI:
             }
         finally:
             tmp_path.unlink(missing_ok=True)
+
+    @app.post("/edge/scan-local-path", dependencies=[Depends(verify_agent_token)])
+    def edge_scan_local_disk_path(file_path: str = Form(...)):
+        """Scan a multi-GB (+55,000 pages) PDF/log directly from local disk without HTTP upload overhead."""
+        t0 = time.perf_counter()
+        target = Path(file_path.strip().strip('"')).expanduser().resolve()
+        if not target.is_file():
+            raise HTTPException(status_code=404, detail=f"Archivo no encontrado en disco local: {target}")
+        ext = target.suffix.lower()
+        if ext not in {".pdf", ".txt", ".log", ".csv", ".json", ".xml", ".html", ".md", ".docx"}:
+            raise HTTPException(status_code=400, detail=f"Formato no soportado: {ext}")
+
+        total_bytes = target.stat().st_size
+        hasher = hashlib.sha256()
+        with target.open("rb") as fh:
+            while True:
+                blk = fh.read(4 * 1024 * 1024)
+                if not blk:
+                    break
+                hasher.update(blk)
+
+        units_scanned = 0
+        unit_label = "páginas" if ext == ".pdf" else ("párrafos" if ext == ".docx" else "líneas")
+        hits = 0
+        pii_redacted = 0
+        cat_counts: Counter[str] = Counter()
+        samples: list[dict] = []
+
+        def _scan_text(loc: str, txt: str):
+            nonlocal hits, pii_redacted
+            for line in txt.splitlines():
+                s = line.strip()
+                if len(s) < 4:
+                    continue
+                for cat, sev, pat in SIGNAL_PATTERNS:
+                    m = pat.search(s)
+                    if m:
+                        hits += 1
+                        cat_counts[cat] += 1
+                        snip = s[max(0, m.start() - 60) : min(len(s), m.end() + 120)]
+                        for p_pat, repl in PII_SCRUBBERS:
+                            snip, c = p_pat.subn(repl, snip)
+                            pii_redacted += c
+                        if len(samples) < 50:
+                            samples.append({"category": cat, "severity": sev, "location": loc, "snippet": snip})
+                        break
+
+        if ext == ".pdf":
+            reader = PdfReader(str(target), strict=False)
+            for i, page in enumerate(reader.pages, start=1):
+                units_scanned += 1
+                try:
+                    _scan_text(f"Página {i}", page.extract_text() or "")
+                except Exception:
+                    pass
+        elif ext == ".docx":
+            doc = DocxDocument(str(target))
+            for i, p in enumerate(doc.paragraphs, start=1):
+                units_scanned += 1
+                _scan_text(f"Párrafo {i}", p.text)
+        else:
+            with target.open("r", encoding="utf-8", errors="replace") as fh:
+                for i, line in enumerate(fh, start=1):
+                    units_scanned += 1
+                    _scan_text(f"Línea {i}", line)
+
+        return {
+            "original_filename": _sanitize_name(target.name),
+            "size_bytes": total_bytes,
+            "sha256_hash": hasher.hexdigest(),
+            "units_scanned": units_scanned,
+            "unit_label": unit_label,
+            "relevant_hits_count": hits,
+            "pii_redacted_count": pii_redacted,
+            "processing_ms": int((time.perf_counter() - t0) * 1000),
+            "category_summary": dict(cat_counts.most_common(10)),
+            "extracted_findings": samples,
+            "processed_locally": True,
+        }
 
     @app.get("/defensive/host-posture", dependencies=[Depends(verify_agent_token)])
     def defensive_host_posture():

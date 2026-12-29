@@ -39,6 +39,7 @@ class UserOut(BaseModel):
     full_name: str
     organization: str
     role: str
+    is_platform_admin: bool = False
     email_verified: bool = False
     mfa_enabled: bool = False
     is_active: bool
@@ -93,6 +94,9 @@ class TenantOut(BaseModel):
     slug: str
     plan: str
     plan_label: str
+    subscription_status: str = "active"
+    billing_provider: str = "sandbox"
+    current_period_end: datetime | None = None
     max_audits: int
     max_storage_mb: int
     max_members: int

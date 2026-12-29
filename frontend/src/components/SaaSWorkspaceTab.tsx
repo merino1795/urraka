@@ -3,23 +3,29 @@ import {
   AlertTriangle,
   Building2,
   Check,
+  CreditCard,
   Download,
   HardDrive,
   History,
+  Loader2,
   Lock,
+  Receipt,
   RefreshCw,
   Shield,
   Trash2,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { api } from '../api';
 import { LicensingPanel } from './LicensingPanel';
 import type {
   AuditLogEntry,
+  BillingOverview,
+  CheckoutStartResponse,
+  LicenseStatus,
   MemberRole,
   PrivacySummary,
-  SaaSPlan,
   StorageMode,
   StorageTestResponse,
   Tenant,
@@ -36,26 +42,13 @@ interface Props {
   onAccountErased: () => void;
 }
 
-const PLAN_CARDS: { id: SaaSPlan; title: string; price: string; features: string[] }[] = [
-  {
-    id: 'free',
-    title: 'Starter Free',
-    price: '0 € / mes',
-    features: ['5 auditorías activas', '100 MB de evidencias', 'Hasta 5 miembros', '30 operaciones IA / mes'],
-  },
-  {
-    id: 'pro',
-    title: 'Professional',
-    price: '29 € / mes',
-    features: ['30 auditorías activas', '2 GB de evidencias', 'Hasta 20 miembros', '300 operaciones IA / mes'],
-  },
-  {
-    id: 'enterprise',
-    title: 'Enterprise',
-    price: '99 € / mes',
-    features: ['500 auditorías activas', '50 GB / BYOS ilimitado', 'Hasta 250 miembros', '5.000 operaciones IA / mes'],
-  },
-];
+const ROLE_DISPLAY: Record<string, string> = {
+  owner: 'Responsable Empresa',
+  admin: 'Admin Empresa',
+  dpo: 'DPO / Privacidad',
+  auditor: 'Auditor',
+  viewer: 'Solo Lectura',
+};
 
 export const SaaSWorkspaceTab: React.FC<Props> = ({
   user,
@@ -68,6 +61,12 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
   const [members, setMembers] = useState<User[]>([]);
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [privacy, setPrivacy] = useState<PrivacySummary | null>(null);
+  const [billing, setBilling] = useState<BillingOverview | null>(null);
+  const [licStatus, setLicStatus] = useState<LicenseStatus | null>(null);
+
+  // Payment Gateway Checkout state
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [sandboxModal, setSandboxModal] = useState<CheckoutStartResponse | null>(null);
 
   // New member form
   const [email, setEmail] = useState('');
@@ -92,15 +91,23 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
-  const isAdmin = user.role === 'owner' || user.role === 'admin';
-  const isPrivacyOfficer = isAdmin || user.role === 'dpo';
+  const isCompanyManager = user.role === 'owner' || user.role === 'admin';
+  const isPrivacyOfficer = isCompanyManager || user.role === 'dpo';
 
   const load = async () => {
     try {
-      const [m, l, p] = await Promise.all([api.listMembers(), api.listAuditLogs(), api.getPrivacySummary()]);
+      const [m, l, p, b, ls] = await Promise.all([
+        api.listMembers(),
+        api.listAuditLogs(),
+        api.getPrivacySummary(),
+        api.getBillingOverview(),
+        api.getLicenseStatus(false),
+      ]);
       setMembers(m);
       setLogs(l);
       setPrivacy(p);
+      setBilling(b);
+      setLicStatus(ls);
       setRetentionDays(p.retention_days);
     } catch {
       // ignore
@@ -121,16 +128,54 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
     }
   }, [storageConfig]);
 
-  const handlePlanChange = async (plan: SaaSPlan) => {
+  const handleStartCheckout = async (plan: 'pro' | 'enterprise') => {
+    setCheckoutBusy(true);
     setError('');
     setMsg('');
     try {
-      const updated = await api.updatePlan(plan);
-      onTenantUpdated(updated);
-      setMsg(`Plan SaaS actualizado a ${updated.plan_label}.`);
-      load();
+      const session = await api.startCheckout(plan);
+      if (session.mode === 'stripe' && session.checkout_url) {
+        window.location.href = session.checkout_url;
+      } else {
+        setSandboxModal(session);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error cambiando plan');
+      setError(err instanceof Error ? err.message : 'Error iniciando pasarela de pago');
+    } finally {
+      setCheckoutBusy(false);
+    }
+  };
+
+  const handleConfirmSandboxPayment = async () => {
+    if (!sandboxModal) return;
+    setCheckoutBusy(true);
+    setError('');
+    try {
+      const res = await api.confirmSandboxCheckout(sandboxModal.plan, sandboxModal.session_id);
+      onTenantUpdated(res.tenant);
+      setSandboxModal(null);
+      setMsg(`¡Suscripción activada! Factura emitida: ${res.invoice_number}. Nuevas cuotas disponibles al instante.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error confirmando pago');
+    } finally {
+      setCheckoutBusy(false);
+    }
+  };
+
+  const handleCancelSubscription = async () => {
+    if (!window.confirm('¿Cancelar la suscripción de pago y volver al plan Starter Free?')) return;
+    setCheckoutBusy(true);
+    setError('');
+    try {
+      const res = await api.cancelSubscription();
+      onTenantUpdated(res.tenant);
+      setMsg('Suscripción cancelada. Tu organización ha vuelto al plan Starter Free.');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error cancelando suscripción');
+    } finally {
+      setCheckoutBusy(false);
     }
   };
 
@@ -143,7 +188,7 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
       setEmail('');
       setFullName('');
       setPassword('');
-      setMsg('Miembro añadido correctamente al workspace.');
+      setMsg('Miembro añadido correctamente a tu organización.');
       const freshTenant = await api.getTenant();
       onTenantUpdated(freshTenant);
       load();
@@ -244,6 +289,161 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
       {msg && <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/40 text-emerald-200 text-xs">{msg}</div>}
       {error && <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/40 text-red-300 text-xs">{error}</div>}
 
+      {/* SUBSCRIPTION, QUOTAS & PAYMENT GATEWAY (STRIPE / SANDBOX) */}
+      {tenant && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-cyan-400" />
+                Mi Suscripción, Cuotas y Pasarela de Pago · {tenant.name}
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Gestiona tu plan de empresa y tus pagos seguros. {billing?.gateway_notice}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-xs font-bold uppercase">
+                Plan {tenant.plan_label}
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-mono uppercase">
+                {tenant.subscription_status || 'active'}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: 'Auditorías', used: tenant.usage.audits_used, max: tenant.max_audits, unit: '' },
+              { label: 'Evidencias Cloud', used: tenant.usage.storage_used_mb, max: tenant.max_storage_mb, unit: ' MB' },
+              { label: 'Miembros equipo', used: tenant.usage.members_used, max: tenant.max_members, unit: '' },
+              { label: 'Cuota IA mensual', used: tenant.usage.ai_used_count, max: tenant.ai_monthly_quota, unit: '' },
+            ].map((q) => (
+              <div key={q.label} className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                <div className="flex justify-between text-xs">
+                  <span className="text-slate-400">{q.label}</span>
+                  <span className="font-mono text-white font-semibold">
+                    {q.used}
+                    {q.unit} / {q.max}
+                    {q.unit}
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                  <div className="h-full bg-cyan-400 rounded-full" style={{ width: `${pct(q.used, q.max)}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {billing && (
+            <div className="grid md:grid-cols-3 gap-4 pt-1">
+              {billing.plans.map((p) => {
+                const active = tenant.plan === p.id;
+                return (
+                  <div
+                    key={p.id}
+                    className={`p-4 rounded-xl border flex flex-col justify-between gap-4 ${
+                      active ? 'bg-cyan-500/10 border-cyan-400' : 'bg-slate-950/70 border-slate-800'
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-bold text-white">{p.label}</span>
+                        <span className="text-sm font-extrabold text-cyan-300">
+                          {p.price_eur === 0 ? 'Gratis' : `${p.price_eur} € / mes`}
+                        </span>
+                      </div>
+                      <ul className="space-y-1.5 text-xs text-slate-300">
+                        {p.features.map((f) => (
+                          <li key={f} className="flex items-start gap-1.5">
+                            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                            <span>{f}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    {isCompanyManager && (
+                      <div>
+                        {active ? (
+                          <div className="space-y-2">
+                            <div className="w-full py-2 rounded-lg bg-slate-800 text-slate-300 text-center text-xs font-bold">
+                              Plan actual
+                            </div>
+                            {p.id !== 'free' && (
+                              <button
+                                type="button"
+                                disabled={checkoutBusy}
+                                onClick={handleCancelSubscription}
+                                className="w-full py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 text-[11px] font-semibold"
+                              >
+                                Cancelar suscripción y volver a Free
+                              </button>
+                            )}
+                          </div>
+                        ) : p.id === 'free' ? (
+                          <button
+                            type="button"
+                            disabled={checkoutBusy}
+                            onClick={handleCancelSubscription}
+                            className="w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold"
+                          >
+                            Cambiar a Starter Free
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={checkoutBusy}
+                            onClick={() => handleStartCheckout(p.id as 'pro' | 'enterprise')}
+                            className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-extrabold transition"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" />
+                            {billing.gateway_mode === 'stripe'
+                              ? `Contratar con Stripe (${p.price_eur} €/mes)`
+                              : `Pasarela de Pago (${p.price_eur} €/mes)`}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Billing Invoices History */}
+          {billing && billing.invoices.length > 0 && (
+            <div className="pt-3 border-t border-slate-800 space-y-2">
+              <div className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                <Receipt className="w-4 h-4 text-emerald-400" />
+                Historial de Facturas y Recibos ({billing.invoices.length})
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {billing.invoices.map((inv) => (
+                  <div
+                    key={inv.id}
+                    className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs"
+                  >
+                    <div>
+                      <div className="font-mono font-bold text-white">{inv.invoice_number}</div>
+                      <div className="text-[11px] text-slate-400 uppercase">
+                        Plan {inv.plan} · {inv.provider}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-bold text-emerald-400">
+                        {inv.amount_eur} {inv.currency}
+                      </div>
+                      <div className="text-[10px] text-slate-500">{new Date(inv.created_at).toLocaleDateString()}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* DATA SOVEREIGNTY / ZERO-LEAKAGE STORAGE PANEL */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -271,7 +471,7 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
             <button
               key={opt.id}
               type="button"
-              disabled={!isAdmin}
+              disabled={!isCompanyManager}
               onClick={() => {
                 setStMode(opt.id);
                 setStorageTest(null);
@@ -300,7 +500,7 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
             </p>
             <div className="grid sm:grid-cols-2 gap-3">
               <input
-                disabled={!isAdmin}
+                disabled={!isCompanyManager}
                 value={agentUrl}
                 onChange={(e) => setAgentUrl(e.target.value)}
                 placeholder="http://127.0.0.1:8787 o https://tu-tunel.trycloudflare.com"
@@ -308,7 +508,7 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
               />
               <input
                 type="password"
-                disabled={!isAdmin}
+                disabled={!isCompanyManager}
                 value={agentToken}
                 onChange={(e) => setAgentToken(e.target.value)}
                 placeholder={
@@ -325,14 +525,14 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
         {stMode === 'byos_s3' && (
           <div className="grid sm:grid-cols-2 gap-3 p-4 rounded-xl bg-slate-950/70 border border-slate-800">
             <input
-              disabled={!isAdmin}
+              disabled={!isCompanyManager}
               value={s3Endpoint}
               onChange={(e) => setS3Endpoint(e.target.value)}
               placeholder="Endpoint HTTPS (ej. https://minio.miempresa.es)"
               className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-mono"
             />
             <input
-              disabled={!isAdmin}
+              disabled={!isCompanyManager}
               value={s3Bucket}
               onChange={(e) => setS3Bucket(e.target.value)}
               placeholder="Nombre del bucket (ej. auditorias-privadas)"
@@ -340,7 +540,7 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
             />
             <input
               type="password"
-              disabled={!isAdmin}
+              disabled={!isCompanyManager}
               value={s3AccessKey}
               onChange={(e) => setS3AccessKey(e.target.value)}
               placeholder={storageConfig?.has_s3_credentials ? `Access Key cifrada (${storageConfig.s3_key_hint})` : 'S3 Access Key'}
@@ -348,7 +548,7 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
             />
             <input
               type="password"
-              disabled={!isAdmin}
+              disabled={!isCompanyManager}
               value={s3SecretKey}
               onChange={(e) => setS3SecretKey(e.target.value)}
               placeholder="S3 Secret Key (se cifra con Fernet)"
@@ -369,7 +569,7 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
           </div>
         )}
 
-        {isAdmin && (
+        {isCompanyManager && (
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -389,6 +589,9 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
           </div>
         )}
       </div>
+
+      {/* SELF-HOSTED ACTIVATION PANEL — ONLY SHOWN IF DEPLOYED ON CLIENT'S OWN SELF-HOSTED SERVER */}
+      {licStatus?.deployment_mode === 'self_hosted' && <LicensingPanel isAdmin={isCompanyManager} />}
 
       {/* RGPD / LOPDGDD PRIVACY & ARCO-POL PANEL */}
       {privacy && (
@@ -437,7 +640,7 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
             </div>
 
             <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
-              <div className="font-bold text-slate-200">Plazo de conservación del Workspace (Art. 5.1.e RGPD)</div>
+              <div className="font-bold text-slate-200">Plazo de conservación de tu empresa (Art. 5.1.e RGPD)</div>
               <div className="flex items-center gap-2">
                 <input
                   type="number"
@@ -455,7 +658,7 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
                     onClick={handleUpdateRetention}
                     className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-semibold"
                   >
-                    Aplicar (Owner/Admin/DPO)
+                    Aplicar retención
                   </button>
                 )}
               </div>
@@ -467,99 +670,12 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
         </div>
       )}
 
-      {/* SELF-HOSTED ED25519 LICENSING & SUBSCRIPTION CONTROL */}
-      <LicensingPanel isAdmin={isAdmin} />
-
-      {/* SAAS QUOTAS & PLANS */}
-      {tenant && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-cyan-400" />
-                Workspace SaaS: {tenant.name}
-              </h2>
-              <p className="text-xs text-slate-400 font-mono">
-                Tenant Slug: {tenant.slug} · Aislamiento lógico multi-tenant activo
-              </p>
-            </div>
-            <span className="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-xs font-bold uppercase">
-              Plan {tenant.plan_label}
-            </span>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              { label: 'Auditorías', used: tenant.usage.audits_used, max: tenant.max_audits, unit: '' },
-              { label: 'Evidencias Cloud', used: tenant.usage.storage_used_mb, max: tenant.max_storage_mb, unit: ' MB' },
-              { label: 'Miembros equipo', used: tenant.usage.members_used, max: tenant.max_members, unit: '' },
-              { label: 'Cuota IA mensual', used: tenant.usage.ai_used_count, max: tenant.ai_monthly_quota, unit: '' },
-            ].map((q) => (
-              <div key={q.label} className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                <div className="flex justify-between text-xs">
-                  <span className="text-slate-400">{q.label}</span>
-                  <span className="font-mono text-white font-semibold">
-                    {q.used}
-                    {q.unit} / {q.max}
-                    {q.unit}
-                  </span>
-                </div>
-                <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
-                  <div className="h-full bg-cyan-400 rounded-full" style={{ width: `${pct(q.used, q.max)}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-4 pt-2">
-            {PLAN_CARDS.map((p) => {
-              const active = tenant.plan === p.id;
-              return (
-                <div
-                  key={p.id}
-                  className={`p-4 rounded-xl border space-y-3 ${
-                    active ? 'bg-cyan-500/10 border-cyan-400' : 'bg-slate-950/70 border-slate-800'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-white">{p.title}</span>
-                    <span className="text-xs font-semibold text-cyan-300">{p.price}</span>
-                  </div>
-                  <ul className="space-y-1 text-xs text-slate-300">
-                    {p.features.map((f) => (
-                      <li key={f} className="flex items-center gap-1.5">
-                        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      disabled={active}
-                      onClick={() => handlePlanChange(p.id)}
-                      className={`w-full py-2 rounded-lg text-xs font-bold transition ${
-                        active
-                          ? 'bg-slate-800 text-slate-400 cursor-default'
-                          : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
-                      }`}
-                    >
-                      {active ? 'Plan actual' : `Cambiar a ${p.title}`}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {/* TEAM MEMBERS & AUDIT TRAIL */}
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
           <h3 className="text-sm font-bold text-white flex items-center gap-2">
             <Users className="w-4 h-4 text-cyan-400" />
-            Equipo del Workspace ({members.length})
+            Miembros de mi Empresa ({members.length})
           </h3>
 
           <div className="space-y-2">
@@ -572,18 +688,18 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
                   <div className="font-semibold text-white">{m.full_name}</div>
                   <div className="text-slate-400">{m.email}</div>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-slate-800 text-cyan-300 font-semibold uppercase text-[10px]">
-                  {m.role}
+                <span className="px-2.5 py-1 rounded-full bg-slate-800 text-cyan-300 font-semibold text-[10px]">
+                  {ROLE_DISPLAY[m.role] || m.role}
                 </span>
               </div>
             ))}
           </div>
 
-          {isAdmin && (
+          {isCompanyManager && (
             <form onSubmit={handleAddMember} className="pt-3 border-t border-slate-800 space-y-3">
               <div className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
                 <UserPlus className="w-4 h-4 text-emerald-400" />
-                Añadir miembro del equipo (RBAC)
+                Invitar miembro al equipo (RBAC)
               </div>
               <div className="grid sm:grid-cols-2 gap-2.5">
                 <input
@@ -608,8 +724,8 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
                 >
                   <option value="auditor">Auditor (leer y editar)</option>
                   <option value="dpo">DPO (Delegado Protección Datos)</option>
-                  <option value="viewer">Viewer (solo lectura)</option>
-                  <option value="admin">Admin (gestión total)</option>
+                  <option value="viewer">Solo lectura (Viewer)</option>
+                  <option value="admin">Admin de Empresa</option>
                 </select>
                 <input
                   required
@@ -624,7 +740,7 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
                 type="submit"
                 className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold"
               >
-                Añadir al Workspace
+                Añadir miembro
               </button>
             </form>
           )}
@@ -633,7 +749,7 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
           <h3 className="text-sm font-bold text-white flex items-center gap-2">
             <History className="w-4 h-4 text-amber-400" />
-            Registro Inmutable de Seguridad (Audit Trail)
+            Registro de Actividad de mi Empresa (Audit Trail)
           </h3>
           <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
             {logs.map((log) => (
@@ -654,6 +770,71 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
           </div>
         </div>
       </div>
+
+      {/* SANDBOX PAYMENT CHECKOUT MODAL (WHEN STRIPE LIVE KEYS AREN'T CONFIGURED) */}
+      {sandboxModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-cyan-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-cyan-400" />
+                Pasarela de Pago · Modo Sandbox
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSandboxModal(null)}
+                className="p-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
+              <strong>Entorno de demostración sin cargo real:</strong> cuando configures{' '}
+              <code>STRIPE_SECRET_KEY</code> y <code>STRIPE_PRICE_*</code> en Render, este botón redirigirá
+              automáticamente a <strong>Stripe Checkout</strong> (PCI-DSS).
+            </div>
+
+            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-400">Plan seleccionado</span>
+                <span className="font-bold text-white">{sandboxModal.plan_label || sandboxModal.plan.toUpperCase()}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Base imponible mensual</span>
+                <span className="font-mono text-slate-200">{sandboxModal.amount_eur} €</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">IVA (21%)</span>
+                <span className="font-mono text-slate-200">{sandboxModal.vat_eur} €</span>
+              </div>
+              <div className="flex justify-between border-t border-slate-800 pt-2 text-sm">
+                <span className="font-bold text-white">Total simulado / mes</span>
+                <span className="font-extrabold text-emerald-400">{sandboxModal.total_eur} €</span>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setSandboxModal(null)}
+                className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={checkoutBusy}
+                onClick={handleConfirmSandboxPayment}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold"
+              >
+                {checkoutBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Building2 className="w-4 h-4" />}
+                Simular pago y activar suscripción
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

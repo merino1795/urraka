@@ -31,6 +31,7 @@ def new_uuid() -> str:
 SAAS_PLANS: dict[str, dict[str, int | str]] = {
     "free": {
         "label": "Starter Free",
+        "price_eur": 0,
         "max_audits": 5,
         "max_storage_mb": 100,
         "max_members": 5,
@@ -38,13 +39,15 @@ SAAS_PLANS: dict[str, dict[str, int | str]] = {
     },
     "pro": {
         "label": "Professional",
+        "price_eur": 49,
         "max_audits": 30,
         "max_storage_mb": 2048,
         "max_members": 20,
         "ai_monthly_quota": 300,
     },
     "enterprise": {
-        "label": "Enterprise",
+        "label": "Enterprise / Self-Hosted",
+        "price_eur": 199,
         "max_audits": 500,
         "max_storage_mb": 51200,
         "max_members": 250,
@@ -54,7 +57,7 @@ SAAS_PLANS: dict[str, dict[str, int | str]] = {
 
 
 class Tenant(Base):
-    """Multi-tenant SaaS organization/workspace with plan limits & usage metering."""
+    """Multi-tenant SaaS organization/workspace with plan limits, billing & usage metering."""
 
     __tablename__ = "tenants"
 
@@ -62,6 +65,15 @@ class Tenant(Base):
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     slug: Mapped[str] = mapped_column(String(80), unique=True, index=True, nullable=False)
     plan: Mapped[str] = mapped_column(String(24), default="free", nullable=False)  # free | pro | enterprise
+    subscription_status: Mapped[str] = mapped_column(
+        String(24), default="active", nullable=False
+    )  # active | trialing | past_due | canceled
+    billing_provider: Mapped[str] = mapped_column(
+        String(24), default="sandbox", nullable=False
+    )  # stripe | sandbox | invoice
+    stripe_customer_id: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    stripe_subscription_id: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     max_audits: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
     max_storage_mb: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
     max_members: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
@@ -133,7 +145,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     organization: Mapped[str] = mapped_column(String(160), default="", nullable=False)
-    role: Mapped[str] = mapped_column(String(32), default="auditor", nullable=False)  # owner | admin | auditor | viewer
+    role: Mapped[str] = mapped_column(String(32), default="auditor", nullable=False)  # owner | admin | dpo | auditor | viewer
+    is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     verification_code_hash: Mapped[str] = mapped_column(String(64), default="", nullable=False)
@@ -435,6 +448,27 @@ class SupportTicket(Base):
     message: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(24), default="open", nullable=False)  # open | in_progress | resolved
     email_delivery_mode: Mapped[str] = mapped_column(String(32), default="local_simulated", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True, nullable=False)
+
+
+class BillingInvoice(Base):
+    """Subscription checkout / payment receipts per tenant (Stripe or Sandbox simulation)."""
+
+    __tablename__ = "billing_invoices"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    invoice_number: Mapped[str] = mapped_column(String(48), unique=True, nullable=False)
+    plan: Mapped[str] = mapped_column(String(24), nullable=False)
+    amount_eur: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    currency: Mapped[str] = mapped_column(String(8), default="EUR", nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="paid", nullable=False)  # paid | pending | failed | refunded
+    provider: Mapped[str] = mapped_column(String(24), default="sandbox", nullable=False)  # stripe | sandbox
+    provider_session_id: Mapped[str] = mapped_column(String(160), default="", nullable=False)
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True, nullable=False)
 
 

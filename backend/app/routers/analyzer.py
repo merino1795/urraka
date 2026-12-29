@@ -74,10 +74,7 @@ def list_analyses(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    require_write_role(current_user)
-    enforce_active_subscription(db)
     get_authorized_audit(db, audit_id, current_user)
-    consume_ai_quota(db, current_user)
     records = db.scalars(
         select(DocumentAnalysis)
         .where(DocumentAnalysis.audit_id == audit_id)

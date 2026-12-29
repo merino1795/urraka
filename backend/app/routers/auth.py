@@ -44,6 +44,7 @@ from app.security import (
     get_client_ip,
     get_current_user,
     hash_password,
+    is_email_platform_admin,
     login_rate_limiter,
     record_audit_log,
     slugify_tenant,
@@ -121,6 +122,7 @@ def register(payload: UserRegister, request: Request, db: Session = Depends(get_
         full_name=payload.full_name.strip(),
         organization=org_name,
         role="owner",
+        is_platform_admin=is_email_platform_admin(email),
         password_hash=hash_password(payload.password),
     )
     ver_code, delivery = _issue_verification_code(user)
@@ -150,7 +152,11 @@ def register(payload: UserRegister, request: Request, db: Session = Depends(get_
     db.refresh(user)
 
     access, refresh = create_token_pair(user)
-    demo_code = ver_code if (not delivery["delivered"] and get_settings().app_env != "production") else ""
+    settings = get_settings()
+    show_demo_code = (not delivery["delivered"]) and (
+        settings.app_env != "production" or settings.deployment_mode == "saas_demo"
+    )
+    demo_code = ver_code if show_demo_code else ""
     return TokenPair(
         access_token=access,
         refresh_token=refresh,
@@ -225,7 +231,11 @@ def resend_verification(
     )
     db.commit()
 
-    demo_code = ver_code if (not delivery["delivered"] and get_settings().app_env != "production") else ""
+    settings = get_settings()
+    show_demo_code = (not delivery["delivered"]) and (
+        settings.app_env != "production" or settings.deployment_mode == "saas_demo"
+    )
+    demo_code = ver_code if show_demo_code else ""
     return {
         "sent": True,
         "email_delivery_mode": delivery["mode"],
@@ -268,6 +278,11 @@ def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)):
 
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cuenta deshabilitada.")
+
+    # Sync Platform SuperAdmin flag dynamically from PLATFORM_ADMIN_EMAILS env
+    should_be_padmin = is_email_platform_admin(user.email)
+    if user.is_platform_admin != should_be_padmin:
+        user.is_platform_admin = should_be_padmin
 
     # If 2FA/MFA is active, issue short-lived challenge token instead of session JWTs
     if user.mfa_enabled:

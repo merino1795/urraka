@@ -13,6 +13,7 @@ export interface User {
   full_name: string;
   organization: string;
   role: 'owner' | 'admin' | 'dpo' | 'auditor' | 'viewer';
+  is_platform_admin?: boolean;
   email_verified: boolean;
   mfa_enabled: boolean;
   is_active: boolean;
@@ -61,6 +62,9 @@ export interface Tenant {
   slug: string;
   plan: SaaSPlan;
   plan_label: string;
+  subscription_status?: string;
+  billing_provider?: string;
+  current_period_end?: string | null;
   max_audits: number;
   max_storage_mb: number;
   max_members: number;
@@ -403,4 +407,89 @@ export interface LocalSecretScanResult {
   exposures_found: number;
   exposures: { file: string; line: number; type: string; redacted_preview: string }[];
   privacy_guarantee: string;
+}
+
+export interface BillingPlanInfo {
+  id: SaaSPlan;
+  label: string;
+  price_eur: number;
+  features: string[];
+}
+
+export interface BillingInvoice {
+  id: string;
+  invoice_number: string;
+  plan: string;
+  amount_eur: number;
+  currency: string;
+  status: string;
+  provider: string;
+  period_end: string | null;
+  created_at: string;
+}
+
+export interface BillingOverview {
+  gateway_mode: 'stripe' | 'sandbox';
+  gateway_notice: string;
+  current_plan: SaaSPlan;
+  subscription_status: string;
+  billing_provider: string;
+  current_period_end: string | null;
+  plans: BillingPlanInfo[];
+  invoices: BillingInvoice[];
+}
+
+export interface CheckoutStartResponse {
+  mode: 'stripe' | 'sandbox';
+  session_id: string;
+  checkout_url: string;
+  plan: 'pro' | 'enterprise';
+  plan_label?: string;
+  amount_eur: number;
+  vat_eur?: number;
+  total_eur?: number;
+  message: string;
+}
+
+export interface PlatformTenantMetrics {
+  tenant_id: string;
+  organization_name: string;
+  slug: string;
+  plan: SaaSPlan;
+  plan_label: string;
+  monthly_price_eur: number;
+  subscription_status: 'active' | 'trialing' | 'past_due' | 'canceled';
+  billing_provider: string;
+  current_period_end: string | null;
+  is_active: boolean;
+  storage_mode: string;
+  total_billed_eur: number;
+  resources: {
+    audits_used: number;
+    max_audits: number;
+    members_used: number;
+    max_members: number;
+    evidences_count: number;
+    storage_used_mb: number;
+    max_storage_mb: number;
+    ai_used_count: number;
+    ai_monthly_quota: number;
+    massive_analyses_count: number;
+  };
+  created_at: string;
+}
+
+export interface PlatformAdminOverview {
+  privacy_wall_guarantee: string;
+  summary: {
+    total_tenants: number;
+    active_paid_subscriptions: number;
+    estimated_mrr_eur: number;
+    total_audits_count: number;
+    total_evidences_count: number;
+    total_storage_mb: number;
+    total_ai_calls: number;
+    total_massive_analyses: number;
+  };
+  tenants: PlatformTenantMetrics[];
 }

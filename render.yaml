@@ -11,6 +11,18 @@ services:
         value: production
       - key: DEPLOYMENT_MODE
         value: saas_demo
+      - key: PLATFORM_ADMIN_EMAILS
+        value: admin@urraka.app # Correos autorizados como SuperAdmin de plataforma (Zero-Access a datos de clientes)
+      - key: STRIPE_SECRET_KEY
+        value: "" # Opcional: clave sk_test_... o sk_live_... para cobros reales con Stripe Checkout
+      - key: STRIPE_WEBHOOK_SECRET
+        value: ""
+      - key: STRIPE_PRICE_PRO
+        value: ""
+      - key: STRIPE_PRICE_ENTERPRISE
+        value: ""
+      - key: PUBLIC_APP_URL
+        value: https://urraka-saas.onrender.com
       - key: SECRET_KEY
         generateValue: true
       - key: LICENSE_SIGNING_PRIVATE_KEY

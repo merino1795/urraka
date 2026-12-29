@@ -201,6 +201,24 @@ def get_current_user(
     return user
 
 
+def is_email_platform_admin(email: str) -> bool:
+    settings = get_settings()
+    allowed = {
+        e.strip().lower()
+        for e in (settings.platform_admin_emails or "").split(",")
+        if e.strip()
+    }
+    return email.strip().lower() in allowed
+
+
+def require_platform_admin(user: User) -> None:
+    if not getattr(user, "is_platform_admin", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acceso reservado al Operador/SuperAdmin de la plataforma Urraka.",
+        )
+
+
 def require_tenant_admin(user: User) -> None:
     if user.role not in {"owner", "admin"}:
         raise HTTPException(

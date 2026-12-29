@@ -18,10 +18,12 @@ from app.routers import (
     audit_logs,
     audits,
     auth,
+    billing,
     email_shield,
     evidences,
     frameworks,
     licensing,
+    platform_admin,
     privacy,
     reports,
     storage_config,
@@ -49,6 +51,12 @@ def _ensure_v2_columns() -> None:
         ("users", "mfa_enabled", f"BOOLEAN DEFAULT {bool_default} NOT NULL"),
         ("users", "mfa_secret_encrypted", "TEXT DEFAULT '' NOT NULL"),
         ("users", "mfa_recovery_codes_json", "TEXT DEFAULT '[]' NOT NULL"),
+        ("users", "is_platform_admin", f"BOOLEAN DEFAULT {bool_default} NOT NULL"),
+        ("tenants", "subscription_status", "VARCHAR(24) DEFAULT 'active' NOT NULL"),
+        ("tenants", "billing_provider", "VARCHAR(24) DEFAULT 'sandbox' NOT NULL"),
+        ("tenants", "stripe_customer_id", "VARCHAR(120) DEFAULT '' NOT NULL"),
+        ("tenants", "stripe_subscription_id", "VARCHAR(120) DEFAULT '' NOT NULL"),
+        ("tenants", "current_period_end", dt_type),
     ]
     inspector = inspect(engine)
     existing_tables = set(inspector.get_table_names())
@@ -144,6 +152,8 @@ def create_app() -> FastAPI:
     app.include_router(ai_config.router)
     app.include_router(storage_config.router)
     app.include_router(privacy.router)
+    app.include_router(billing.router)
+    app.include_router(platform_admin.router)
     app.include_router(licensing.router)
     app.include_router(email_shield.router)
     app.include_router(tech_audit.router)

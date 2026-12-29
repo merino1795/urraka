@@ -19,7 +19,13 @@ from app.licensing import (
     verify_license_token,
 )
 from app.models import IssuedLicense, ServerLicenseState, User, new_uuid
-from app.security import get_client_ip, get_current_user, record_audit_log, require_tenant_admin
+from app.security import (
+    get_client_ip,
+    get_current_user,
+    record_audit_log,
+    require_platform_admin,
+    require_tenant_admin,
+)
 
 router = APIRouter(prefix="/api/v1/licensing", tags=["Licenciamiento Self-Hosted y Suscripciones"])
 
@@ -110,7 +116,7 @@ def issue_client_license(
     db: Session = Depends(get_db),
 ):
     """Vendor SaaS endpoint: sign an Ed25519 subscription license for a Self-Hosted client."""
-    require_tenant_admin(current_user)
+    require_platform_admin(current_user)
     lic_id = new_uuid()
     now = datetime.now(timezone.utc)
     expires_at = now + timedelta(days=payload.duration_days)
@@ -162,11 +168,9 @@ def list_issued_licenses(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    require_tenant_admin(current_user)
+    require_platform_admin(current_user)
     rows = db.scalars(
-        select(IssuedLicense)
-        .where(IssuedLicense.issued_by_tenant_id == current_user.tenant_id)
-        .order_by(IssuedLicense.created_at.desc())
+        select(IssuedLicense).order_by(IssuedLicense.created_at.desc())
     ).all()
     return [_serialize_issued(r) for r in rows]
 
@@ -179,9 +183,9 @@ def revoke_license(
     db: Session = Depends(get_db),
 ):
     """Immediately revoke a client's Self-Hosted subscription (e.g., non-payment / cancellation)."""
-    require_tenant_admin(current_user)
+    require_platform_admin(current_user)
     rec = db.get(IssuedLicense, license_id)
-    if not rec or rec.issued_by_tenant_id != current_user.tenant_id:
+    if not rec:
         raise HTTPException(status_code=404, detail="Licencia no encontrada.")
     rec.status = "revoked"
     record_audit_log(
@@ -207,9 +211,9 @@ def renew_license(
     db: Session = Depends(get_db),
 ):
     """Extend a client's subscription and re-sign an updated Ed25519 license token."""
-    require_tenant_admin(current_user)
+    require_platform_admin(current_user)
     rec = db.get(IssuedLicense, license_id)
-    if not rec or rec.issued_by_tenant_id != current_user.tenant_id:
+    if not rec:
         raise HTTPException(status_code=404, detail="Licencia no encontrada.")
 
     now = datetime.now(timezone.utc)

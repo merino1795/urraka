@@ -5,6 +5,8 @@ import type {
   AuditGapAnalysis,
   AuditLogEntry,
   AuditProject,
+  BillingOverview,
+  CheckoutStartResponse,
   ControlStatus,
   DocumentAnalysis,
   EmailAlert,
@@ -18,6 +20,7 @@ import type {
   LocalSecretScanResult,
   MFASetup,
   MemberRole,
+  PlatformAdminOverview,
   PrivacyConsent,
   PrivacySummary,
   SaaSPlan,
@@ -499,6 +502,59 @@ export const api = {
     if (!res.ok) throw new Error('Agente Local no disponible (verifica que esté encendido).');
     return res.json();
   },
+
+  async scanLocalPathWithLocalAgent(agentUrl: string, filePath: string, token = '') {
+    const fd = new FormData();
+    fd.append('file_path', filePath);
+    const headers: Record<string, string> = {};
+    if (token) headers['X-Agent-Token'] = token;
+    const res = await fetch(`${agentUrl.replace(/\/$/, '')}/edge/scan-local-path`, { method: 'POST', headers, body: fd });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.detail || 'Error leyendo archivo gigante en disco desde el Agente Local.');
+    }
+    return res.json() as Promise<{
+      original_filename: string;
+      size_bytes: number;
+      sha256_hash: string;
+      units_scanned: number;
+      unit_label: string;
+      relevant_hits_count: number;
+      pii_redacted_count: number;
+      processing_ms: number;
+      extracted_findings: ExtractedFinding[];
+    }>;
+  },
+
+  // Payment Gateway & Subscriptions (Stripe Checkout / Sandbox)
+  getBillingOverview: () => jsonRequest<BillingOverview>('/api/v1/billing/plans'),
+  startCheckout: (plan: 'pro' | 'enterprise') =>
+    jsonRequest<CheckoutStartResponse>('/api/v1/billing/checkout', {
+      method: 'POST',
+      body: JSON.stringify({ plan }),
+    }),
+  confirmSandboxCheckout: (plan: 'pro' | 'enterprise', session_id: string) =>
+    jsonRequest<{ activated: boolean; invoice_number: string; tenant: Tenant }>('/api/v1/billing/sandbox/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ plan, session_id }),
+    }),
+  cancelSubscription: () =>
+    jsonRequest<{ canceled: boolean; tenant: Tenant }>('/api/v1/billing/cancel', { method: 'POST' }),
+
+  // Platform SuperAdmin (Zero-Access Privacy Wall: ONLY subscriptions & resource usage)
+  getPlatformOverview: () => jsonRequest<PlatformAdminOverview>('/api/v1/platform-admin/overview'),
+  adminUpdateTenantSubscription: (
+    tenantId: string,
+    body: {
+      plan?: SaaSPlan;
+      subscription_status?: 'active' | 'trialing' | 'past_due' | 'canceled';
+      is_active?: boolean;
+    }
+  ) =>
+    jsonRequest<{ tenant_id: string; plan: string; subscription_status: string; is_active: boolean; message: string }>(
+      `/api/v1/platform-admin/tenants/${tenantId}/subscription`,
+      { method: 'PATCH', body: JSON.stringify(body) }
+    ),
 
   async scanLocalSecretHygiene(agentUrl: string, scanDir: string, token = ''): Promise<LocalSecretScanResult> {
     const fd = new FormData();

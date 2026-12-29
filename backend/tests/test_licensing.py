@@ -11,7 +11,17 @@ from tests.conftest import register_and_login
 
 
 def test_issue_verify_tamper_revoke_and_renew_license(client):
-    token, _, _ = register_and_login(client, "vendor_lic@example.com", full_name="Vendor Admin")
+    # Regular client MUST be blocked (403) from issuing vendor licenses
+    client_token, _, _ = register_and_login(client, "normal_client@example.com", full_name="Normal Client")
+    blocked_client = client.post(
+        "/api/v1/licensing/issue",
+        headers={"Authorization": f"Bearer {client_token}"},
+        json={"customer_name": "Unauthorized", "customer_email": "x@y.es", "plan": "pro"},
+    )
+    assert blocked_client.status_code == 403
+
+    # Platform SuperAdmin (configured in PLATFORM_ADMIN_EMAILS, default admin@urraka.app) issues license
+    token, _, _ = register_and_login(client, "admin@urraka.app", full_name="Urraka SuperAdmin")
     headers = {"Authorization": f"Bearer {token}"}
 
     # 1. Vendor issues an Ed25519 signed license for an Enterprise Self-Hosted client
@@ -78,13 +88,15 @@ def test_issue_verify_tamper_revoke_and_renew_license(client):
 
 
 def test_self_hosted_mode_enforces_402_without_valid_license(client, monkeypatch):
+    # Vendor SuperAdmin issues license, then a regular client activates it on their Self-Hosted server
+    vendor_token, _, _ = register_and_login(client, "admin@urraka.app", full_name="Urraka SuperAdmin")
     token, _, _ = register_and_login(client, "selfhost_admin@example.com", full_name="Client Admin")
     headers = {"Authorization": f"Bearer {token}"}
 
     # Issue a valid license while in vendor mode
     lic_token = client.post(
         "/api/v1/licensing/issue",
-        headers=headers,
+        headers={"Authorization": f"Bearer {vendor_token}"},
         json={
             "customer_name": "Cliente OnPrem SL",
             "customer_email": "it@onprem.es",

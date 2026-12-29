@@ -28,6 +28,16 @@ class Settings(BaseSettings):
     #   self_hosted -> Dedicated on-premise client server controlled by Ed25519 subscription license
     deployment_mode: Literal["saas_demo", "self_hosted"] = "saas_demo"
 
+    # Platform SuperAdmin operator emails (strictly separated from client tenants; zero access to client audit data)
+    platform_admin_emails: str = "admin@urraka.app"
+
+    # Payment Gateway (Stripe Checkout + Webhooks; falls back to transparent Sandbox simulation when unset)
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_price_pro: str = ""
+    stripe_price_enterprise: str = ""
+    public_app_url: str = "https://urraka-saas.onrender.com"
+
     # Ed25519 asymmetric licensing (private key ONLY on vendor server; public key on client servers)
     license_signing_private_key: str = ""
     license_public_key: str = ""
