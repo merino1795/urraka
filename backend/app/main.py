@@ -23,6 +23,7 @@ from app.routers import (
     evidences,
     frameworks,
     licensing,
+    osint,
     platform_admin,
     privacy,
     reports,
@@ -157,6 +158,7 @@ def create_app() -> FastAPI:
     app.include_router(licensing.router)
     app.include_router(email_shield.router)
     app.include_router(tech_audit.router)
+    app.include_router(osint.router)
     app.include_router(support.router)
     app.include_router(audit_logs.router)
 

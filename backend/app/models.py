@@ -472,6 +472,30 @@ class BillingInvoice(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True, nullable=False)
 
 
+class OsintReport(Base):
+    """Tenant-isolated passive OSINT public domain intelligence reports."""
+
+    __tablename__ = "osint_reports"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    audit_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("audit_projects.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    created_by_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    domain: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
+    score: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    grade: Mapped[str] = mapped_column(String(32), default="Aceptable", nullable=False)
+    provider_used: Mapped[str] = mapped_column(String(64), default="nerdix-osint-engine", nullable=False)
+    nerdix_summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    report_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True, nullable=False)
+
+
 class AuditLog(Base):
     """Immutable tenant-isolated security & compliance activity log."""
 

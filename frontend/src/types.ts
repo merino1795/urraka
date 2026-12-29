@@ -493,3 +493,69 @@ export interface PlatformAdminOverview {
   };
   tenants: PlatformTenantMetrics[];
 }
+
+export interface OsintFinding {
+  severity: 'critical' | 'high' | 'medium' | 'low';
+  category: string;
+  title: string;
+  plain_explanation: string;
+  recommendation: string;
+}
+
+export interface OsintReport {
+  id: string;
+  audit_id: string | null;
+  domain: string;
+  score: number;
+  grade: string;
+  provider_used: string;
+  nerdix_summary: string;
+  dns: {
+    a?: string[];
+    aaaa?: string[];
+    mx?: string[];
+    ns?: string[];
+    caa?: string[];
+    txt_count?: number;
+    spf?: string;
+    dmarc?: string;
+    dmarc_policy?: string;
+    mail_provider?: string;
+  };
+  rdap: {
+    available?: boolean;
+    registrar?: string;
+    created_at?: string;
+    expires_at?: string;
+    updated_at?: string;
+    statuses?: string[];
+  };
+  tls: {
+    available?: boolean;
+    protocol?: string;
+    issuer?: string;
+    subject_cn?: string;
+    not_before?: string;
+    not_after?: string;
+    days_until_expiry?: number | null;
+    san_count?: number;
+    san_sample?: string[];
+    error?: string;
+  };
+  http: {
+    reachable?: boolean;
+    final_url?: string;
+    status_code?: number;
+    https_enforced?: boolean;
+    server_banner?: string;
+    powered_by?: string;
+    present_headers?: { header: string; description: string; value: string }[];
+    missing_headers?: { header: string; description: string; severity: string }[];
+    has_security_txt?: boolean;
+    has_robots_txt?: boolean;
+  };
+  subdomains: string[];
+  findings: OsintFinding[];
+  mapped_controls: string[];
+  created_at: string;
+}

@@ -20,6 +20,7 @@ import type {
   LocalSecretScanResult,
   MFASetup,
   MemberRole,
+  OsintReport,
   PlatformAdminOverview,
   PrivacyConsent,
   PrivacySummary,
@@ -540,6 +541,29 @@ export const api = {
     }),
   cancelSubscription: () =>
     jsonRequest<{ canceled: boolean; tenant: Tenant }>('/api/v1/billing/cancel', { method: 'POST' }),
+
+  // Passive OSINT Public Domain Assistant
+  listOsintReports: () => jsonRequest<OsintReport[]>('/api/v1/osint/reports'),
+  analyzeOsintDomain: (domain: string, audit_id?: string | null) =>
+    jsonRequest<OsintReport>('/api/v1/osint/domain', {
+      method: 'POST',
+      body: JSON.stringify({ domain, audit_id: audit_id || null }),
+    }),
+  deleteOsintReport: (reportId: string) =>
+    jsonRequest<void>(`/api/v1/osint/reports/${reportId}`, { method: 'DELETE' }),
+  async downloadOsintMarkdown(reportId: string, domain: string) {
+    const res = await rawRequest(`/api/v1/osint/reports/${reportId}/markdown`);
+    if (!res.ok) throw new Error('No se pudo descargar el dossier OSINT.');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Urraka_OSINT_${domain}.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
 
   // Platform SuperAdmin (Zero-Access Privacy Wall: ONLY subscriptions & resource usage)
   getPlatformOverview: () => jsonRequest<PlatformAdminOverview>('/api/v1/platform-admin/overview'),
