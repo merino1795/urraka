@@ -32,27 +32,39 @@ from app.routers import (
 from app.seed_frameworks import seed_frameworks
 
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 
 def _ensure_v2_columns() -> None:
-    """Safely add multi-framework columns to existing local SQLite/Postgres tables if upgrading."""
-    alters = [
-        "ALTER TABLE audit_projects ADD COLUMN framework_codes_csv VARCHAR(120) DEFAULT '' NOT NULL",
-        "ALTER TABLE audit_controls ADD COLUMN framework_code VARCHAR(40) DEFAULT '' NOT NULL",
-        "ALTER TABLE users ADD COLUMN email_verified BOOLEAN DEFAULT 0 NOT NULL",
-        "ALTER TABLE users ADD COLUMN verification_code_hash VARCHAR(64) DEFAULT '' NOT NULL",
-        "ALTER TABLE users ADD COLUMN verification_expires_at DATETIME",
-        "ALTER TABLE users ADD COLUMN mfa_enabled BOOLEAN DEFAULT 0 NOT NULL",
-        "ALTER TABLE users ADD COLUMN mfa_secret_encrypted TEXT DEFAULT '' NOT NULL",
-        "ALTER TABLE users ADD COLUMN mfa_recovery_codes_json TEXT DEFAULT '[]' NOT NULL",
+    """Safely add v2 columns to existing SQLite/PostgreSQL tables without aborting PG transactions."""
+    is_postgres = engine.dialect.name == "postgresql"
+    bool_default = "FALSE" if is_postgres else "0"
+    dt_type = "TIMESTAMP" if is_postgres else "DATETIME"
+    required_cols = [
+        ("audit_projects", "framework_codes_csv", "VARCHAR(120) DEFAULT '' NOT NULL"),
+        ("audit_controls", "framework_code", "VARCHAR(40) DEFAULT '' NOT NULL"),
+        ("users", "email_verified", f"BOOLEAN DEFAULT {bool_default} NOT NULL"),
+        ("users", "verification_code_hash", "VARCHAR(64) DEFAULT '' NOT NULL"),
+        ("users", "verification_expires_at", dt_type),
+        ("users", "mfa_enabled", f"BOOLEAN DEFAULT {bool_default} NOT NULL"),
+        ("users", "mfa_secret_encrypted", "TEXT DEFAULT '' NOT NULL"),
+        ("users", "mfa_recovery_codes_json", "TEXT DEFAULT '[]' NOT NULL"),
     ]
-    with engine.begin() as conn:
-        for stmt in alters:
-            try:
-                conn.execute(text(stmt))
-            except Exception:
-                pass
+    inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
+    cols_cache: dict[str, set[str]] = {}
+    for table, col, definition in required_cols:
+        if table not in existing_tables:
+            continue
+        if table not in cols_cache:
+            cols_cache[table] = {c["name"] for c in inspector.get_columns(table)}
+        if col in cols_cache[table]:
+            continue
+        try:
+            with engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {definition}"))
+        except Exception:
+            pass
 
 
 @asynccontextmanager
@@ -101,7 +113,8 @@ def create_app() -> FastAPI:
             response.headers.setdefault(
                 "Content-Security-Policy",
                 "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; "
-                "script-src 'self'; connect-src 'self' http://localhost:8000 http://127.0.0.1:8000; "
+                "script-src 'self'; connect-src 'self' http://localhost:8000 http://127.0.0.1:8000 "
+                "http://localhost:8787 http://127.0.0.1:8787; "
                 "frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
             )
         if settings.app_env == "production":
