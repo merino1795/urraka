@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Circle,
   GraduationCap,
-  ArrowRight,
-  Lightbulb,
 } from 'lucide-react';
 import type { AuditProject, UserAIConfig } from '../types';
 
@@ -29,6 +30,8 @@ export const BeginnerGuideBanner: React.FC<Props> = ({
   onOpenQuestionnaire,
   onGoTab,
 }) => {
+  const [collapsed, setCollapsed] = useState(false);
+
   const controls = audit?.controls || [];
   const answered = controls.filter((c) => c.status !== 'pending').length;
   const evidences = audit?.stats?.evidence_count || 0;
@@ -39,118 +42,171 @@ export const BeginnerGuideBanner: React.FC<Props> = ({
       num: 1,
       title: 'Crea tu auditoría',
       done: Boolean(audit),
-      tip: 'Elige qué normas quieres revisar (ENS si trabajas con sector público, RGPD si guardas datos de personas, ISO 27001 como estándar general o NIS2 para servicios esenciales). Puedes marcar varias a la vez.',
-      actionLabel: audit ? 'Crear otra auditoría' : 'Crear auditoría ahora',
+      tip: 'Selecciona ENS, RGPD, ISO 27001 o NIS2 (puedes combinar varias normativas en un único proyecto).',
+      actionLabel: audit ? 'Nueva auditoría' : 'Crear auditoría',
       onClick: onCreateAudit,
     },
     {
       num: 2,
-      title: 'Comprueba tu asistente Nerdix',
+      title: 'Verifica Nerdix IA',
       done: Boolean(aiConfig && (aiConfig.mode !== 'builtin' || aiConfig.last_status !== 'unverified')),
-      tip: 'Nerdix ya viene listo para ayudarte sin instalar nada. Si más adelante quieres conectarlo a ChatGPT, Gemini o a una IA en tu propio ordenador, aquí tienes la guía paso a paso.',
-      actionLabel: 'Ver opciones de Nerdix',
+      tip: 'Nerdix viene listo de serie. También puedes enlazar Ollama, LM Studio, Gemini u OpenAI.',
+      actionLabel: 'Configurar Nerdix',
       onClick: onOpenAI,
     },
     {
       num: 3,
-      title: 'Contesta el Test Rápido',
+      title: 'Completa el Test Rápido',
       done: controls.length > 0 && answered >= 1,
-      tip: `Responde «Sí, lo tenemos», «A medias» o «No lo tenemos» (${answered}/${controls.length} respondidas). Al guardar se cerrará la ventana y te enseñaremos qué te falta por cumplir y por qué.`,
+      tip: `${answered}/${controls.length} controles evaluados. Genera el mapa de brechas por normativa al instante.`,
       actionLabel: 'Abrir Test Rápido',
       onClick: onOpenQuestionnaire,
     },
     {
       num: 4,
-      title: 'Sube alguna prueba o archivo',
+      title: 'Custodia una evidencia',
       done: evidences > 0,
-      tip: 'Una prueba puede ser una captura de pantalla, un PDF de tu política de empresa o un Word. Guardamos cada archivo con una huella digital que demuestra que no se ha modificado.',
-      actionLabel: 'Ir a Tareas y Pruebas',
+      tip: 'Sube una captura o PDF corporativo; Urraka calcula su huella criptográfica SHA-256.',
+      actionLabel: 'Ir a Controles',
       onClick: () => onGoTab('controls'),
     },
     {
       num: 5,
-      title: 'Revisa un archivo o informe grande',
+      title: 'Analiza un volcado grande',
       done: analysesCount > 0,
       tip:
         analysesCount > 0
-          ? `¡Completado! Ya has analizado ${analysesCount} archivo(s) grande(s) en esta auditoría.`
-          : 'Sube un PDF de muchas páginas o un registro técnico para que Nerdix busque problemas de seguridad automáticamente y oculte datos personales.',
-      actionLabel: 'Abrir Lector de Archivos',
+          ? `${analysesCount} archivo(s) analizado(s) con detección automática de brechas.`
+          : 'Sube un PDF extenso o log técnico para extraer hallazgos con redacción de PII.',
+      actionLabel: 'Abrir Analizador',
       onClick: () => onGoTab('analyzer'),
     },
     {
       num: 6,
-      title: 'Descarga tu informe final',
+      title: 'Emite el informe final',
       done: hasSummary || hasExportedReport,
       tip:
         hasSummary || hasExportedReport
-          ? '¡Completado! Ya tienes tu informe o resumen ejecutivo listo para entregar.'
-          : 'Genera el resumen automático con Nerdix o descarga directamente tu informe en PDF o Word editable con todas las tablas e imágenes.',
-      actionLabel: 'Ir a Descargar Informe',
+          ? 'Resumen ejecutivo o entregable ya disponible para descarga.'
+          : 'Genera el resumen ejecutivo con Nerdix y exporta en PDF, DOCX o Markdown.',
+      actionLabel: 'Ir a Informes',
       onClick: () => onGoTab('reports'),
     },
   ];
 
   const completedCount = steps.filter((s) => s.done).length;
+  const pct = Math.round((completedCount / steps.length) * 100);
+  const nextStep = steps.find((s) => !s.done);
 
   return (
-    <div className="bg-gradient-to-r from-cyan-950/60 via-slate-900 to-emerald-950/40 border border-cyan-500/30 rounded-2xl p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center">
-            <GraduationCap className="w-5 h-5 text-cyan-300" />
+    <section className="panel rounded-2xl overflow-hidden animate-reveal-up">
+      {/* Header strip */}
+      <div className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-accent/10 border border-accent/25 flex items-center justify-center shrink-0">
+            <GraduationCap className="w-4 h-4 text-accent" />
           </div>
-          <div>
-            <h2 className="text-sm font-bold text-white flex items-center gap-2">
-              Ayuda Guiada Activada · 6 pasos sencillos para completar tu auditoría
-            </h2>
-            <p className="text-xs text-slate-300">
-              Cada paso se marca en verde automáticamente cuando lo pruebas. Puedes desactivar esta ayuda arriba cuando quieras.
-            </p>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-xs sm:text-sm font-bold text-white">
+                Flujo guiado de auditoría
+              </h2>
+              <span className="px-2 py-0.5 rounded bg-surface-2 border border-line-subtle font-mono text-[10px] text-slate-300 tabular-nums">
+                {completedCount} / {steps.length} completados
+              </span>
+            </div>
+            {collapsed && nextStep && (
+              <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                Siguiente paso recomendado: <span className="text-slate-200 font-medium">{nextStep.title}</span>
+              </p>
+            )}
           </div>
         </div>
-        <span className="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/40 text-cyan-200 text-xs font-mono font-bold">
-          Progreso: {completedCount} / 6 pasos
-        </span>
+
+        <div className="flex items-center gap-3">
+          <div className="hidden sm:flex items-center gap-2 w-32">
+            <div className="h-1.5 flex-1 rounded-full bg-white/[0.08] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-accent transition-all duration-700 ease-spring"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <span className="font-mono text-[10px] text-slate-400 tabular-nums w-7 text-right">{pct}%</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setCollapsed((prev) => !prev)}
+            className="btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium"
+          >
+            {collapsed ? 'Ver pasos' : 'Ocultar'}
+            {collapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+          </button>
+        </div>
       </div>
 
-      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
-        {steps.map((s) => (
-          <div
-            key={s.num}
-            className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 ${
-              s.done
-                ? 'bg-emerald-500/10 border-emerald-500/30'
-                : 'bg-slate-950/70 border-slate-800'
-            }`}
-          >
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
-                {s.done ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                ) : (
-                  <Circle className="w-4 h-4 text-cyan-400 shrink-0" />
-                )}
-                <span className="text-xs font-bold text-white">
-                  Paso {s.num}: {s.title}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-300 leading-relaxed flex items-start gap-1.5">
-                <Lightbulb className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
-                <span>{s.tip}</span>
-              </p>
+      {/* Smooth Expandable checklist grid (CSS Grid height animation) */}
+      <div className="accordion-shell" data-collapsed={collapsed ? 'true' : 'false'}>
+        <div className="accordion-inner">
+          <div className="px-5 pb-5 pt-1">
+            <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-2.5 pt-2 stagger-list">
+              {steps.map((s) => {
+                const isNext = nextStep?.num === s.num;
+                return (
+                  <div
+                    key={s.num}
+                    className={`interactive-row p-3.5 rounded-xl border flex flex-col justify-between gap-3 ${
+                      s.done
+                        ? 'bg-emerald-500/[0.045] border-emerald-500/20'
+                        : isNext
+                          ? 'bg-white/[0.04] border-accent/30'
+                          : 'bg-black/25 border-white/[0.05]'
+                    }`}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {s.done ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                          ) : (
+                            <Circle
+                              className={`w-4 h-4 shrink-0 ${isNext ? 'text-accent' : 'text-slate-600'}`}
+                            />
+                          )}
+                          <span className="text-xs font-semibold text-slate-100 truncate">
+                            {s.num}. {s.title}
+                          </span>
+                        </div>
+                        {isNext && (
+                          <span className="px-1.5 py-0.5 rounded bg-accent/15 text-accent font-mono text-[9px] font-semibold uppercase shrink-0">
+                            Siguiente
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-400 leading-relaxed pl-6">{s.tip}</p>
+                    </div>
+
+                    <div className="pl-6">
+                      <button
+                        type="button"
+                        onClick={s.onClick}
+                        className={`group btn-tactile inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold ${
+                          isNext
+                            ? 'bg-accent/15 hover:bg-accent/25 text-accent border border-accent/25'
+                            : 'bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 hover:text-white border border-white/[0.06]'
+                        }`}
+                      >
+                        <span>{s.actionLabel}</span>
+                        <ArrowRight className="w-3 h-3 transition-transform duration-300 group-hover:translate-x-0.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            <button
-              type="button"
-              onClick={s.onClick}
-              className="inline-flex items-center justify-center gap-1 py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-cyan-300 text-[11px] font-bold transition"
-            >
-              {s.actionLabel}
-              <ArrowRight className="w-3 h-3" />
-            </button>
           </div>
-        ))}
+        </div>
       </div>
-    </div>
+    </section>
   );
 };

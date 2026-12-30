@@ -54,11 +54,19 @@ def _ensure_v2_columns() -> None:
         ("users", "mfa_secret_encrypted", "TEXT DEFAULT '' NOT NULL"),
         ("users", "mfa_recovery_codes_json", "TEXT DEFAULT '[]' NOT NULL"),
         ("users", "is_platform_admin", f"BOOLEAN DEFAULT {bool_default} NOT NULL"),
+        ("users", "avatar_data", "TEXT DEFAULT '' NOT NULL"),
+        ("users", "password_reset_token_hash", "VARCHAR(64) DEFAULT '' NOT NULL"),
+        ("users", "password_reset_expires_at", dt_type),
+        ("users", "password_reset_requested_at", dt_type),
+        ("users", "password_reset_completed_at", dt_type),
         ("tenants", "subscription_status", "VARCHAR(24) DEFAULT 'active' NOT NULL"),
         ("tenants", "billing_provider", "VARCHAR(24) DEFAULT 'sandbox' NOT NULL"),
         ("tenants", "stripe_customer_id", "VARCHAR(120) DEFAULT '' NOT NULL"),
         ("tenants", "stripe_subscription_id", "VARCHAR(120) DEFAULT '' NOT NULL"),
         ("tenants", "current_period_end", dt_type),
+        ("tenants", "report_branding_json", "TEXT DEFAULT '{}' NOT NULL"),
+        ("support_tickets", "replies_json", "TEXT DEFAULT '[]' NOT NULL"),
+        ("support_tickets", "updated_at", dt_type),
     ]
     inspector = inspect(engine)
     existing_tables = set(inspector.get_table_names())

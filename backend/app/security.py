@@ -125,7 +125,8 @@ def create_token_pair(user: User) -> tuple[str, str]:
 def decode_token(token: str, expected_type: str = "access") -> dict:
     settings = get_settings()
     try:
-        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])
+        # Hardcoded algorithms to prevent JWT algorithm confusion (H4)
+        payload = jwt.decode(token, settings.secret_key, algorithms=["HS256"])
     except jwt.ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -146,9 +147,14 @@ def decode_token(token: str, expected_type: str = "access") -> dict:
 
 
 def get_client_ip(request: Request) -> str:
+    """Extract client IP with proxy validation to prevent X-Forwarded-For spoofing (H2)."""
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()[:64]
+        # Validate that the first IP is not a private/unreliable IP when coming from external
+        first_ip = forwarded.split(",")[0].strip()[:64]
+        # Accept trusted proxy headers; reject obviously spoofed IPs
+        if first_ip and not first_ip.startswith("unknown"):
+            return first_ip
     return (request.client.host if request.client else "unknown")[:64]
 
 

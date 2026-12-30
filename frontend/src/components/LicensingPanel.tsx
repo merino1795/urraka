@@ -106,59 +106,69 @@ export const LicensingPanel: React.FC<Props> = ({ isAdmin }) => {
   if (!status) return null;
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+    <div className="panel rounded-2xl p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-white flex items-center gap-2">
-            <KeyRound className="w-5 h-5 text-violet-400" />
-            Despliegue Self-Hosted y Control Criptográfico de Suscripciones (Ed25519)
+          <h2 className="font-display text-base font-bold text-white flex items-center gap-2">
+            <KeyRound className="w-4 h-4 text-violet-400" />
+            Despliegue Self-Hosted y Licencias Ed25519
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
             {status.deployment_mode === 'saas_demo'
-              ? 'Instancia Demo SaaS + Servidor de Licencias: emite claves firmadas Ed25519 para clientes que instalen Urraka en su propio servidor.'
+              ? 'Instancia Demo SaaS + Servidor de Licencias: emite claves firmadas Ed25519 para despliegues Self-Hosted.'
               : 'Instancia Self-Hosted Enterprise instalada en servidor privado del cliente.'}
           </p>
         </div>
         <span
-          className={`px-3 py-1 rounded-full border text-xs font-bold uppercase ${
+          className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] font-semibold uppercase ${
             status.valid
-              ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
-              : 'bg-red-500/15 border-red-500/40 text-red-300'
+              ? 'bg-violet-500/12 border-violet-500/30 text-violet-300'
+              : 'bg-red-500/12 border-red-500/30 text-red-300'
           }`}
         >
           {status.deployment_mode === 'saas_demo' ? 'SaaS Demo / Vendor' : `Self-Hosted · ${status.state}`}
         </span>
       </div>
 
-      {msg && <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/40 text-emerald-200 text-xs">{msg}</div>}
-      {err && <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/40 text-red-300 text-xs">{err}</div>}
+      {msg && (
+        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs animate-reveal-fade">
+          {msg}
+        </div>
+      )}
+      {err && (
+        <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-200 text-xs animate-reveal-fade">
+          {err}
+        </div>
+      )}
 
       {/* Vendor Public Key box */}
-      <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="p-3.5 rounded-xl bg-canvas border border-line-subtle flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="min-w-0">
-          <div className="text-slate-400 font-semibold">Clave Pública Ed25519 del Proveedor (para <code>docker-compose.selfhosted.yml</code>):</div>
-          <div className="font-mono text-cyan-300 truncate">{status.vendor_public_key}</div>
+          <div className="text-slate-400 font-medium">
+            Clave Pública Ed25519 del Proveedor (<code className="font-mono text-slate-300">docker-compose.selfhosted.yml</code>):
+          </div>
+          <div className="font-mono text-accent truncate mt-0.5">{status.vendor_public_key}</div>
         </div>
         <button
           type="button"
           onClick={() => copyText(status.vendor_public_key, 'pubkey')}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs"
+          className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs"
         >
           {copiedId === 'pubkey' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
           Copiar clave pública
         </button>
       </div>
 
-      {/* VENDOR MODE: Issue & manage client self-hosted licenses */}
+      {/* VENDOR MODE */}
       {status.deployment_mode === 'saas_demo' && isAdmin && (
         <div className="space-y-4">
-          <form onSubmit={handleIssue} className="grid sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-xl bg-slate-950/70 border border-slate-800">
+          <form onSubmit={handleIssue} className="grid sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-xl bg-canvas border border-line-subtle">
             <input
               required
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
               placeholder="Empresa cliente"
-              className="lg:col-span-2 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+              className="field-input lg:col-span-2 px-3 py-2 rounded-xl text-xs"
             />
             <input
               required
@@ -166,12 +176,12 @@ export const LicensingPanel: React.FC<Props> = ({ isAdmin }) => {
               value={customerEmail}
               onChange={(e) => setCustomerEmail(e.target.value)}
               placeholder="contacto@cliente.es"
-              className="lg:col-span-2 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+              className="field-input lg:col-span-2 px-3 py-2 rounded-xl text-xs"
             />
             <select
               value={plan}
               onChange={(e) => setPlan(e.target.value as 'trial' | 'pro' | 'enterprise')}
-              className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+              className="field-input px-3 py-2 rounded-xl text-xs"
             >
               <option value="trial">Trial (14-30d)</option>
               <option value="pro">Pro</option>
@@ -184,7 +194,7 @@ export const LicensingPanel: React.FC<Props> = ({ isAdmin }) => {
               value={durationDays}
               onChange={(e) => setDurationDays(Number(e.target.value))}
               title="Días de validez"
-              className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-mono"
+              className="field-input px-3 py-2 rounded-xl text-xs font-mono"
             />
             <div className="sm:col-span-2 lg:col-span-6 flex items-center justify-between gap-2 pt-1">
               <div className="flex items-center gap-2 text-xs text-slate-400">
@@ -195,13 +205,10 @@ export const LicensingPanel: React.FC<Props> = ({ isAdmin }) => {
                   max={5000}
                   value={maxUsers}
                   onChange={(e) => setMaxUsers(Number(e.target.value))}
-                  className="w-20 px-2 py-1 rounded bg-slate-900 border border-slate-700 text-xs text-white font-mono"
+                  className="field-input w-20 px-2.5 py-1 rounded-lg text-xs font-mono"
                 />
               </div>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-lg bg-violet-500 hover:bg-violet-400 text-white text-xs font-bold"
-              >
+              <button type="submit" className="btn-primary px-4 py-2 rounded-xl text-xs font-semibold">
                 Emitir Licencia Self-Hosted Ed25519
               </button>
             </div>
@@ -210,15 +217,17 @@ export const LicensingPanel: React.FC<Props> = ({ isAdmin }) => {
           {issued.length > 0 && (
             <div className="space-y-2.5">
               {issued.map((lic) => (
-                <div key={lic.id} className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
+                <div key={lic.id} className="p-3.5 rounded-xl bg-canvas border border-line-subtle space-y-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Server className="w-4 h-4 text-violet-400" />
-                      <span className="font-bold text-white">{lic.customer_name}</span>
+                      <span className="font-semibold text-white">{lic.customer_name}</span>
                       <span className="text-slate-400">({lic.customer_email})</span>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          lic.status === 'active' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
+                        className={`px-2 py-0.5 rounded-md border font-mono text-[10px] font-semibold uppercase ${
+                          lic.status === 'active'
+                            ? 'bg-emerald-500/12 border-emerald-500/25 text-emerald-300'
+                            : 'bg-red-500/12 border-red-500/25 text-red-300'
                         }`}
                       >
                         {lic.status} · {lic.plan}
@@ -228,7 +237,7 @@ export const LicensingPanel: React.FC<Props> = ({ isAdmin }) => {
                       <button
                         type="button"
                         onClick={() => copyText(lic.license_token, lic.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300"
+                        className="btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-accent text-[11px]"
                       >
                         {copiedId === lic.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                         Copiar URK1
@@ -236,7 +245,7 @@ export const LicensingPanel: React.FC<Props> = ({ isAdmin }) => {
                       <button
                         type="button"
                         onClick={() => handleRenew(lic.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300"
+                        className="btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-emerald-300 text-[11px]"
                       >
                         <RefreshCw className="w-3 h-3" />
                         +1 año
@@ -245,7 +254,7 @@ export const LicensingPanel: React.FC<Props> = ({ isAdmin }) => {
                         <button
                           type="button"
                           onClick={() => handleRevoke(lic.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-red-500/15 hover:bg-red-500/25 text-red-300"
+                          className="btn-tactile inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-300 text-[11px]"
                         >
                           <Ban className="w-3 h-3" />
                           Revocar
@@ -253,14 +262,14 @@ export const LicensingPanel: React.FC<Props> = ({ isAdmin }) => {
                       )}
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-4 text-[11px] text-slate-400">
+                  <div className="flex flex-wrap gap-4 text-[11px] font-mono text-slate-500 tabular-nums">
                     <span>Expira: {new Date(lic.expires_at).toLocaleDateString()}</span>
-                    <span>Plazas: {lic.max_users} usuarios / {lic.max_audits} auditorías</span>
+                    <span>Plazas: {lic.max_users} usr / {lic.max_audits} aud</span>
                     <span>
-                      Último heartbeat:{' '}
+                      Heartbeat:{' '}
                       {lic.last_heartbeat_at
                         ? `${new Date(lic.last_heartbeat_at).toLocaleString()} (${lic.last_heartbeat_ip})`
-                        : 'Aún sin conectar'}
+                        : 'Sin conectar'}
                     </span>
                   </div>
                 </div>
@@ -270,9 +279,9 @@ export const LicensingPanel: React.FC<Props> = ({ isAdmin }) => {
         </div>
       )}
 
-      {/* CLIENT SELF-HOSTED MODE: Activate / Renew subscription */}
+      {/* CLIENT SELF-HOSTED MODE */}
       {status.deployment_mode === 'self_hosted' && isAdmin && (
-        <form onSubmit={handleActivate} className="space-y-3 p-4 rounded-xl bg-slate-950 border border-slate-800">
+        <form onSubmit={handleActivate} className="space-y-3 p-4 rounded-xl bg-canvas border border-line-subtle">
           <div className="text-xs text-slate-300">
             <strong>Estado actual:</strong> {status.message} ({status.days_remaining} días restantes)
           </div>
@@ -282,21 +291,18 @@ export const LicensingPanel: React.FC<Props> = ({ isAdmin }) => {
             value={activateToken}
             onChange={(e) => setActivateToken(e.target.value)}
             placeholder="Pega aquí tu clave de licencia firmada URK1...."
-            className="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-white"
+            className="field-input w-full p-3 rounded-xl text-xs font-mono"
           />
           <div className="flex gap-2">
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-lg bg-violet-500 hover:bg-violet-400 text-white text-xs font-bold"
-            >
+            <button type="submit" className="btn-primary px-4 py-2 rounded-xl text-xs font-semibold">
               Activar / Renovar licencia
             </button>
             <button
               type="button"
               onClick={() => load(true)}
-              className="px-4 py-2 rounded-lg border border-slate-700 hover:border-cyan-400 text-slate-200 text-xs font-semibold"
+              className="btn-secondary px-4 py-2 rounded-xl text-xs font-medium"
             >
-              Sincronizar Heartbeat ahora
+              Sincronizar Heartbeat
             </button>
           </div>
         </form>

@@ -220,21 +220,21 @@ export const MassiveAnalyzerTab: React.FC<Props> = ({
 
   return (
     <div className="space-y-6">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+      <div className="panel rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <FileSearch className="w-5 h-5 text-cyan-400" />
-              Lector Inteligente de Archivos Grandes (PDFs de miles de páginas, Informes y Registros)
+            <h2 className="font-display text-base font-bold text-white flex items-center gap-2">
+              <FileSearch className="w-5 h-5 text-accent" />
+              Lector Inteligente de Archivos Grandes
             </h2>
-            <p className="text-xs text-slate-300 mt-1 max-w-3xl">
-              Sube cualquier informe técnico, PDF largo o archivo de registros. <strong>Nerdix</strong> lo lee completo,
-              <strong> busca fallos de seguridad</strong> indicando la página o línea exacta,{' '}
-              <strong>oculta datos personales (DNI, correos, contraseñas)</strong> y te permite pasar los hallazgos a tu auditoría en 1 clic.
+            <p className="text-xs text-slate-400 mt-1 max-w-3xl leading-relaxed">
+              Sube cualquier informe técnico, PDF largo o archivo de registros. <strong className="text-slate-200">Nerdix</strong> lo lee completo,
+              <strong className="text-slate-200"> busca fallos de seguridad</strong> indicando la página o línea exacta,{' '}
+              <strong className="text-slate-200">oculta datos personales (DNI, correos, contraseñas)</strong> y te permite pasar los hallazgos a tu auditoría en 1 clic.
             </p>
           </div>
-          <span className="px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
-            Soporta archivos normales y gigantes (+55.000 págs.)
+          <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-mono text-[11px] font-semibold">
+            STREAMING O(1) · +55.000 PÁGS.
           </span>
         </div>
 
@@ -243,17 +243,17 @@ export const MassiveAnalyzerTab: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => setScanMode('auto')}
-            className={`p-3.5 rounded-xl border text-left transition ${
+            className={`btn-tactile p-3.5 rounded-xl border text-left transition-colors ${
               scanMode === 'auto'
-                ? 'bg-cyan-500/15 border-cyan-400 text-white'
-                : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-600'
+                ? 'bg-accent/10 border-accent/50 text-white'
+                : 'bg-canvas border-line-subtle text-slate-400 hover:border-line hover:text-slate-200'
             }`}
           >
-            <div className="flex items-center gap-2 text-xs font-bold">
-              <Sparkles className="w-4 h-4 text-cyan-400" />
+            <div className="flex items-center gap-2 text-xs font-semibold">
+              <Sparkles className="w-4 h-4 text-accent" />
               Automático (Recomendado)
             </div>
-            <p className="text-[11px] opacity-85 mt-1">
+            <p className="text-[11px] opacity-80 mt-1 leading-relaxed">
               Elige tu archivo y Urraka decide solo: lectura completa de PDFs/Word/TXT hasta 150 MB y lectura por trozos si es gigante.
             </p>
           </button>
@@ -261,17 +261,17 @@ export const MassiveAnalyzerTab: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => setScanMode('browser_stream')}
-            className={`p-3.5 rounded-xl border text-left transition ${
+            className={`btn-tactile p-3.5 rounded-xl border text-left transition-colors ${
               scanMode === 'browser_stream'
-                ? 'bg-emerald-500/15 border-emerald-400 text-white'
-                : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-600'
+                ? 'bg-emerald-500/10 border-emerald-500/45 text-white'
+                : 'bg-canvas border-line-subtle text-slate-400 hover:border-line hover:text-slate-200'
             }`}
           >
-            <div className="flex items-center gap-2 text-xs font-bold">
+            <div className="flex items-center gap-2 text-xs font-semibold">
               <Cpu className="w-4 h-4 text-emerald-400" />
-              Sin Subir a Internet (Archivos Multi-GB)
+              Sin Subir a Internet (Multi-GB)
             </div>
-            <p className="text-[11px] opacity-85 mt-1">
+            <p className="text-[11px] opacity-80 mt-1 leading-relaxed">
               Para archivos de texto/logs enormes (1 GB – 10 GB): se lee en tu navegador en bloques de 4 MB sin subir el archivo.
             </p>
           </button>
@@ -279,17 +279,17 @@ export const MassiveAnalyzerTab: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => setScanMode('local_disk')}
-            className={`p-3.5 rounded-xl border text-left transition ${
+            className={`btn-tactile p-3.5 rounded-xl border text-left transition-colors ${
               scanMode === 'local_disk'
-                ? 'bg-violet-500/15 border-violet-400 text-white'
-                : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-600'
+                ? 'bg-violet-500/10 border-violet-500/45 text-white'
+                : 'bg-canvas border-line-subtle text-slate-400 hover:border-line hover:text-slate-200'
             }`}
           >
-            <div className="flex items-center gap-2 text-xs font-bold">
+            <div className="flex items-center gap-2 text-xs font-semibold">
               <HardDrive className="w-4 h-4 text-violet-400" />
-              Desde tu Disco Duro (PDFs +55.000 págs.)
+              Desde tu Disco Duro (+55.000 págs.)
             </div>
-            <p className="text-[11px] opacity-85 mt-1">
+            <p className="text-[11px] opacity-80 mt-1 leading-relaxed">
               Para PDFs gigantes de varios GB (como volcados de iPhone): usa el programa local en tu PC sin ningún límite de tamaño.
             </p>
           </button>
@@ -298,14 +298,14 @@ export const MassiveAnalyzerTab: React.FC<Props> = ({
         {!readOnly && (
           <form onSubmit={handleAnalyze} className="grid md:grid-cols-3 gap-4 pt-1">
             {scanMode === 'local_disk' ? (
-              <div className="md:col-span-1 space-y-2.5 p-4 rounded-xl bg-slate-950 border border-slate-800">
+              <div className="md:col-span-1 space-y-2.5 p-4 rounded-xl bg-canvas border border-line-subtle">
                 <div>
                   <label className="block text-[11px] text-slate-400 mb-1">Dirección del programa local</label>
                   <input
                     value={localAgentUrl}
                     onChange={(e) => setLocalAgentUrl(e.target.value)}
                     placeholder="http://127.0.0.1:8787"
-                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-mono"
+                    className="field-input w-full px-3 py-2 rounded-lg text-xs font-mono"
                   />
                 </div>
                 <div>
@@ -314,13 +314,13 @@ export const MassiveAnalyzerTab: React.FC<Props> = ({
                     value={localDiskPath}
                     onChange={(e) => setLocalDiskPath(e.target.value)}
                     placeholder="C:\Auditorias\iphone_55000_paginas.pdf"
-                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-mono"
+                    className="field-input w-full px-3 py-2 rounded-lg text-xs font-mono"
                   />
                 </div>
               </div>
             ) : (
-              <label className="md:col-span-1 flex flex-col items-center justify-center p-4 rounded-xl bg-slate-950 border border-dashed border-slate-700 hover:border-cyan-400 cursor-pointer text-center transition">
-                <UploadCloud className="w-6 h-6 text-cyan-400 mb-1.5" />
+              <label className="md:col-span-1 flex flex-col items-center justify-center p-4 rounded-xl bg-canvas border border-dashed border-line hover:border-accent/60 hover:bg-surface-2/40 cursor-pointer text-center transition-colors">
+                <UploadCloud className="w-6 h-6 text-accent mb-1.5" />
                 <span className="text-xs font-semibold text-white truncate max-w-full">
                   {file ? `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)` : 'Haz clic para elegir tu archivo'}
                 </span>
@@ -338,20 +338,20 @@ export const MassiveAnalyzerTab: React.FC<Props> = ({
 
             <div className="md:col-span-2 flex flex-col justify-between gap-3">
               <div>
-                <label className="block text-xs text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-300 mb-1.5">
                   ¿Quieres que Nerdix se fije en algo en concreto? (opcional)
                 </label>
                 <input
                   value={userFocus}
                   onChange={(e) => setUserFocus(e.target.value)}
                   placeholder="Ej. Busca contraseñas visibles, copias sin cifrar o fallos graves en el móvil..."
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                  className="field-input w-full px-3.5 py-2.5 rounded-xl text-xs"
                 />
               </div>
               <button
                 type="submit"
                 disabled={(scanMode !== 'local_disk' && !file) || (scanMode === 'local_disk' && !localDiskPath.trim()) || running}
-                className="inline-flex items-center justify-center gap-2 py-2.5 px-5 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs transition"
+                className="btn-primary inline-flex items-center justify-center gap-2 py-2.5 px-5 rounded-xl disabled:opacity-50 font-semibold text-xs"
               >
                 {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                 {running ? 'Leyendo el archivo y buscando fallos...' : 'Analizar archivo ahora con Nerdix'}
@@ -361,56 +361,56 @@ export const MassiveAnalyzerTab: React.FC<Props> = ({
         )}
 
         {progress && (
-          <div className="p-4 rounded-xl bg-slate-950 border border-cyan-500/30 space-y-2">
+          <div className="p-4 rounded-xl bg-canvas border border-accent/30 space-y-2 animate-reveal-fade">
             <div className="flex flex-wrap items-center justify-between text-xs">
-              <span className="font-semibold text-cyan-300">
-                Leyendo en tu ordenador: {(progress.bytesRead / (1024 * 1024)).toFixed(1)} MB de{' '}
+              <span className="font-semibold text-accent font-mono tabular-nums">
+                Leyendo en local: {(progress.bytesRead / (1024 * 1024)).toFixed(1)} /{' '}
                 {(progress.totalBytes / (1024 * 1024)).toFixed(1)} MB ({progress.percent}%)
               </span>
-              <span className="font-mono text-slate-300">
+              <span className="font-mono text-slate-300 tabular-nums">
                 {progress.unitsScanned.toLocaleString()} {progress.unitLabel} · {progress.findingsCount} fallos ·{' '}
-                {progress.piiRedacted} datos ocultados
+                {progress.piiRedacted} PII ocultados
               </span>
             </div>
-            <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
-              <div className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all" style={{ width: `${progress.percent}%` }} />
+            <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden">
+              <div className="h-full bg-accent transition-all duration-200" style={{ width: `${progress.percent}%` }} />
             </div>
           </div>
         )}
 
         {noticeMsg && (
-          <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/40 text-amber-200 text-xs flex items-start gap-2">
+          <div className="p-3 rounded-xl bg-amber-950/25 border border-amber-500/30 border-l-2 border-l-amber-400 text-amber-200 text-xs flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
             <span>{noticeMsg}</span>
           </div>
         )}
         {statusMsg && (
-          <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-400/50 text-emerald-100 text-xs flex items-center gap-2 font-medium">
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+          <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 border-l-2 border-l-emerald-400 text-emerald-100 text-xs flex items-center gap-2 font-medium">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             {statusMsg}
           </div>
         )}
         {error && (
-          <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/40 text-red-300 text-xs">{error}</div>
+          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-200 text-xs">{error}</div>
         )}
       </div>
 
       {/* Results list */}
-      <div ref={resultsRef} className="space-y-5">
+      <div ref={resultsRef} className="space-y-4">
         {analyses.length === 0 && (
-          <div className="p-8 rounded-2xl bg-slate-900/50 border border-dashed border-slate-800 text-center text-xs text-slate-400">
+          <div className="p-10 rounded-2xl bg-surface-1/50 border border-dashed border-line-subtle text-center text-xs text-slate-400">
             Todavía no has analizado ningún archivo en esta auditoría. Selecciona un PDF o archivo arriba y pulsa{' '}
             <strong className="text-slate-200">«Analizar archivo ahora con Nerdix»</strong> para ver aquí el resultado.
           </div>
         )}
 
         {analyses.map((an) => (
-          <div key={an.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-4">
+          <div key={an.id} className="panel rounded-2xl p-6 space-y-5 animate-reveal-up">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line-subtle pb-4">
               <div>
-                <h3 className="text-base font-bold text-white">{an.original_filename}</h3>
+                <h3 className="font-display text-base font-bold text-white">{an.original_filename}</h3>
                 <p className="text-[11px] font-mono text-slate-400 mt-0.5">
-                  Huella SHA-256: {an.sha256_hash.slice(0, 20)}... · Asistente: {an.provider_used}
+                  SHA-256: {an.sha256_hash.slice(0, 20)}... · Motor: {an.provider_used}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -418,16 +418,16 @@ export const MassiveAnalyzerTab: React.FC<Props> = ({
                   <button
                     onClick={() => handleApply(an.id)}
                     disabled={applyingId === an.id}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition"
+                    className="btn-accent inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold"
                   >
                     {applyingId === an.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                    Pasar hallazgos a {an.mapped_controls.length} tarea(s)
+                    Pasar hallazgos a {an.mapped_controls.length} control(es)
                   </button>
                 )}
                 {!readOnly && (
                   <button
                     onClick={() => handleDelete(an.id)}
-                    className="p-2 rounded-lg bg-slate-800 hover:bg-red-500/20 text-red-400"
+                    className="p-2 rounded-lg bg-surface-2 hover:bg-red-500/15 text-slate-400 hover:text-red-400 transition-colors"
                     title="Eliminar este resultado"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -437,63 +437,63 @@ export const MassiveAnalyzerTab: React.FC<Props> = ({
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <div className="text-[11px] text-slate-400">Contenido revisado</div>
-                <div className="text-lg font-bold text-white">
+              <div className="p-3.5 rounded-xl bg-canvas border border-line-subtle">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500">Contenido revisado</div>
+                <div className="font-display text-lg font-bold text-white tabular-nums mt-1">
                   {an.units_scanned.toLocaleString()} <span className="text-xs font-normal text-slate-400">{an.unit_label}</span>
                 </div>
               </div>
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <div className="text-[11px] text-slate-400">Problemas detectados</div>
-                <div className="text-lg font-bold text-amber-300">{an.relevant_hits_count.toLocaleString()}</div>
+              <div className="p-3.5 rounded-xl bg-canvas border border-line-subtle">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500">Hallazgos</div>
+                <div className="font-display text-lg font-bold text-amber-300 tabular-nums mt-1">{an.relevant_hits_count.toLocaleString()}</div>
               </div>
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <div className="text-[11px] text-slate-400">Datos personales ocultados</div>
-                <div className="text-lg font-bold text-emerald-400">{an.pii_redacted_count.toLocaleString()}</div>
+              <div className="p-3.5 rounded-xl bg-canvas border border-line-subtle">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500">PII ocultados</div>
+                <div className="font-display text-lg font-bold text-emerald-400 tabular-nums mt-1">{an.pii_redacted_count.toLocaleString()}</div>
               </div>
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <div className="text-[11px] text-slate-400">Tiempo</div>
-                <div className="text-lg font-bold text-cyan-300">{(an.processing_ms / 1000).toFixed(2)} s</div>
+              <div className="p-3.5 rounded-xl bg-canvas border border-line-subtle">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500">Duración</div>
+                <div className="font-display text-lg font-bold text-accent tabular-nums mt-1">{(an.processing_ms / 1000).toFixed(2)} s</div>
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-cyan-300 mb-2">
-                Resumen de Nerdix (se incluirá automáticamente en tu informe PDF/Word)
+            <div className="p-4 rounded-xl bg-canvas border border-line-subtle">
+              <h4 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-accent mb-2">
+                Resumen de Nerdix (incluido en informes PDF/Word)
               </h4>
-              <p className="text-xs text-slate-200 whitespace-pre-line leading-relaxed">{an.ai_summary}</p>
+              <p className="text-xs text-slate-300 whitespace-pre-line leading-relaxed">{an.ai_summary}</p>
             </div>
 
             {an.extracted_findings.length > 0 && (
               <div className="overflow-x-auto">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2 flex items-center gap-1.5">
+                <h4 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-2.5 flex items-center gap-1.5">
                   <ShieldAlert className="w-4 h-4 text-amber-400" />
-                  Fallos encontrados con su página o línea exacta (datos personales censurados)
+                  Hallazgos por ubicación (PII censurado)
                 </h4>
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-800 text-slate-400">
+                    <tr className="border-b border-line-subtle text-[10px] font-mono uppercase tracking-wider text-slate-500">
                       <th className="py-2 pr-3">Gravedad</th>
-                      <th className="py-2 pr-3">Dónde está</th>
-                      <th className="py-2 pr-3">Tipo de problema</th>
-                      <th className="py-2 pr-3">Normas afectadas</th>
-                      <th className="py-2">Texto encontrado (anonimizado)</th>
+                      <th className="py-2 pr-3">Ubicación</th>
+                      <th className="py-2 pr-3">Categoría</th>
+                      <th className="py-2 pr-3">Controles</th>
+                      <th className="py-2">Fragmento (anonimizado)</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70">
+                  <tbody className="divide-y divide-line-subtle">
                     {an.extracted_findings.slice(0, 15).map((f, idx) => (
-                      <tr key={idx} className="hover:bg-slate-800/40">
-                        <td className="py-2 pr-3">
-                          <span className={`px-2 py-0.5 rounded border text-[10px] font-bold uppercase ${SEV_STYLE[f.severity]}`}>
+                      <tr key={idx} className="hover:bg-surface-2/60 transition-colors">
+                        <td className="py-2.5 pr-3">
+                          <span className={`px-2 py-0.5 rounded-md border text-[10px] font-mono font-semibold uppercase ${SEV_STYLE[f.severity]}`}>
                             {SEV_LABEL[f.severity] || f.severity}
                           </span>
                         </td>
-                        <td className="py-2 pr-3 font-mono text-cyan-300 whitespace-nowrap">{f.location}</td>
-                        <td className="py-2 pr-3 text-slate-200">{f.category}</td>
-                        <td className="py-2 pr-3 font-mono text-[11px] text-emerald-300">
+                        <td className="py-2.5 pr-3 font-mono text-accent whitespace-nowrap">{f.location}</td>
+                        <td className="py-2.5 pr-3 text-slate-200">{f.category}</td>
+                        <td className="py-2.5 pr-3 font-mono text-[11px] text-emerald-300">
                           {f.matched_control_codes.join(', ')}
                         </td>
-                        <td className="py-2 text-slate-400 font-mono text-[11px] break-all">{f.snippet}</td>
+                        <td className="py-2.5 text-slate-400 font-mono text-[11px] break-all">{f.snippet}</td>
                       </tr>
                     ))}
                   </tbody>

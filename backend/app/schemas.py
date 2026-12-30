@@ -30,6 +30,37 @@ class PasswordChangeRequest(BaseModel):
     new_password: str = Field(min_length=10, max_length=128)
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ForgotPasswordResponse(BaseModel):
+    message: str
+    email_delivery_mode: str = ""
+    expires_minutes: int
+    cooldown_hours: int
+    cooldown_active: bool = False
+    demo_reset_url: str = ""
+
+
+class ResetTokenInspectResponse(BaseModel):
+    valid: bool
+    mfa_required: bool = False
+    email_masked: str = ""
+    expires_in_minutes: int = 0
+    message: str = ""
+
+
+class ResetPasswordConfirmRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=256)
+    new_password: str = Field(min_length=10, max_length=128)
+    mfa_code: str = Field(default="", max_length=16)
+
+
+class UserProfileUpdate(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -42,6 +73,7 @@ class UserOut(BaseModel):
     is_platform_admin: bool = False
     email_verified: bool = False
     mfa_enabled: bool = False
+    avatar_data: str = ""
     is_active: bool
     created_at: datetime
 
@@ -109,6 +141,10 @@ class TenantPlanUpdate(BaseModel):
     plan: SaaSPlan
 
 
+class TenantUpdate(BaseModel):
+    name: str = Field(min_length=2, max_length=160)
+
+
 class TenantMemberCreate(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=120)
@@ -117,8 +153,10 @@ class TenantMemberCreate(BaseModel):
 
 
 class TenantMemberUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
     role: MemberRole | None = None
     is_active: bool | None = None
+    new_password: str | None = Field(default=None, min_length=10, max_length=128)
 
 
 class TokenPair(BaseModel):

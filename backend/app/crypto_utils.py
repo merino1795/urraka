@@ -22,7 +22,11 @@ BLOCKED_METADATA_HOSTS = {
 
 
 def _fernet() -> Fernet:
-    key_bytes = hashlib.sha256(get_settings().secret_key.encode("utf-8")).digest()
+    # Separate Fernet key derivation from JWT key to avoid reutilization (H4/C4)
+    # Uses a distinct prefix to ensure different entropy from the JWT secret_key
+    settings = get_settings()
+    fernet_salt = b"urraka-fernet-separate-key-v1"
+    key_bytes = hashlib.sha256(fernet_salt + settings.secret_key.encode("utf-8")).digest()
     return Fernet(base64.urlsafe_b64encode(key_bytes))
 
 

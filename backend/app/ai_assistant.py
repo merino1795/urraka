@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 
 from app.config import get_settings
-from app.crypto_utils import decrypt_secret
+from app.crypto_utils import decrypt_secret, validate_ai_endpoint_url
 from app.models import AuditControl, AuditProject, UserAIConfig
 from app.routers.audits import compute_audit_stats
 
@@ -133,6 +133,19 @@ def test_ai_connection(
             "detected_models": ["nerdix-compliance-engine"],
             "latency_ms": 1,
         }
+
+    # SSRF protection: validate endpoint URL before making HTTP request
+    if provider in {"ollama", "lmstudio", "openai_compatible"} and endpoint_url:
+        try:
+            validate_ai_endpoint_url(endpoint_url, mode)
+        except HTTPException as exc:
+            return {
+                "reachable": False,
+                "provider": provider,
+                "message": f"URL de IA no válida: {exc.detail}",
+                "detected_models": [],
+                "latency_ms": 0,
+            }
 
     try:
         with httpx.Client(timeout=8.0) as client:

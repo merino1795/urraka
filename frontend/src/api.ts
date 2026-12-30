@@ -26,6 +26,8 @@ import type {
   PlatformAdminOverview,
   PrivacyConsent,
   PrivacySummary,
+  ReportBrandingConfig,
+  ReportBrandingUpdate,
   SaaSPlan,
   StorageMode,
   StorageTestResponse,
@@ -164,6 +166,44 @@ export const api = {
       body: JSON.stringify({ password, code }),
     }),
   me: () => jsonRequest<User>('/api/v1/auth/me'),
+  updateProfile: (full_name: string) =>
+    jsonRequest<User>('/api/v1/auth/me', { method: 'PATCH', body: JSON.stringify({ full_name }) }),
+  changePassword: (current_password: string, new_password: string) =>
+    jsonRequest<void>('/api/v1/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ current_password, new_password }),
+    }),
+  forgotPassword: (email: string) =>
+    jsonRequest<{
+      message: string;
+      email_delivery_mode: string;
+      expires_minutes: number;
+      cooldown_hours: number;
+      cooldown_active?: boolean;
+      demo_reset_url?: string;
+    }>('/api/v1/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  inspectResetToken: (token: string) =>
+    jsonRequest<{
+      valid: boolean;
+      mfa_required: boolean;
+      email_masked: string;
+      expires_in_minutes: number;
+      message: string;
+    }>(`/api/v1/auth/password-reset/inspect?token=${encodeURIComponent(token)}`),
+  confirmPasswordReset: (body: { token: string; new_password: string; mfa_code?: string }) =>
+    jsonRequest<{ message: string }>('/api/v1/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  uploadAvatar: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return jsonRequest<User>('/api/v1/auth/me/avatar', { method: 'POST', body: fd });
+  },
+  deleteAvatar: () => jsonRequest<User>('/api/v1/auth/me/avatar', { method: 'DELETE' }),
 
   // Help & Support
   getSupportInfo: () =>
@@ -171,15 +211,35 @@ export const api = {
   listSupportTickets: () => jsonRequest<SupportTicket[]>('/api/v1/support/tickets'),
   createSupportTicket: (body: { category: string; priority: string; subject: string; message: string }) =>
     jsonRequest<SupportTicket>('/api/v1/support/tickets', { method: 'POST', body: JSON.stringify(body) }),
+  adminListSupportTickets: (statusFilter: 'all' | 'open' | 'in_progress' | 'resolved' = 'all') =>
+    jsonRequest<SupportTicket[]>(`/api/v1/support/admin/tickets?status_filter=${statusFilter}`),
+  adminReplySupportTicket: (
+    ticketId: string,
+    body: { message: string; status?: 'open' | 'in_progress' | 'resolved' }
+  ) =>
+    jsonRequest<SupportTicket>(`/api/v1/support/admin/tickets/${ticketId}/reply`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  adminUpdateSupportTicketStatus: (ticketId: string, status: 'open' | 'in_progress' | 'resolved') =>
+    jsonRequest<SupportTicket>(`/api/v1/support/admin/tickets/${ticketId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
 
   // SaaS Multi-Tenant
   getTenant: () => jsonRequest<Tenant>('/api/v1/tenant'),
+  updateTenantName: (name: string) =>
+    jsonRequest<Tenant>('/api/v1/tenant', { method: 'PATCH', body: JSON.stringify({ name }) }),
   updatePlan: (plan: SaaSPlan) =>
     jsonRequest<Tenant>('/api/v1/tenant/plan', { method: 'PATCH', body: JSON.stringify({ plan }) }),
   listMembers: () => jsonRequest<User[]>('/api/v1/tenant/members'),
   addMember: (body: { email: string; full_name: string; role: MemberRole; password: string }) =>
     jsonRequest<User>('/api/v1/tenant/members', { method: 'POST', body: JSON.stringify(body) }),
-  updateMember: (memberId: string, body: { role?: MemberRole; is_active?: boolean }) =>
+  updateMember: (
+    memberId: string,
+    body: { full_name?: string; role?: MemberRole; is_active?: boolean; new_password?: string }
+  ) =>
     jsonRequest<User>(`/api/v1/tenant/members/${memberId}`, { method: 'PATCH', body: JSON.stringify(body) }),
 
   // Frameworks & Audits
@@ -247,6 +307,24 @@ export const api = {
   },
 
   // AI Drafting & Reports
+  getReportBranding: () => jsonRequest<ReportBrandingConfig>('/api/v1/reports/branding'),
+  updateReportBranding: (body: ReportBrandingUpdate) =>
+    jsonRequest<ReportBrandingConfig>('/api/v1/reports/branding', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  uploadReportLogo: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return jsonRequest<ReportBrandingConfig>('/api/v1/reports/branding/logo', {
+      method: 'POST',
+      body: fd,
+    });
+  },
+  deleteReportLogo: () =>
+    jsonRequest<ReportBrandingConfig>('/api/v1/reports/branding/logo', {
+      method: 'DELETE',
+    }),
   draftControlAI: (controlId: string, extraContext = '') =>
     jsonRequest<AIDraftControlResponse>('/api/v1/reports/ai/draft-control', {
       method: 'POST',
@@ -259,6 +337,37 @@ export const api = {
   async downloadReport(auditId: string, format: 'pdf' | 'docx' | 'markdown', suggestedName: string) {
     const res = await rawRequest(`/api/v1/reports/audits/${auditId}/${format}`);
     if (!res.ok) throw new Error(`No se pudo generar el informe ${format.toUpperCase()}.`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const ext = format === 'markdown' ? 'md' : format;
+    a.href = url;
+    a.download = `${suggestedName}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+  async downloadCustomReport(
+    auditId: string,
+    format: 'pdf' | 'docx' | 'markdown',
+    options: ReportBrandingUpdate,
+    suggestedName: string
+  ) {
+    const res = await rawRequest(`/api/v1/reports/audits/${auditId}/export`, {
+      method: 'POST',
+      body: JSON.stringify({ format, options }),
+    });
+    if (!res.ok) {
+      let msg = `No se pudo generar el informe ${format.toUpperCase()}.`;
+      try {
+        const data = await res.json();
+        if (typeof data.detail === 'string') msg = data.detail;
+      } catch {
+        // ignore
+      }
+      throw new Error(msg);
+    }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

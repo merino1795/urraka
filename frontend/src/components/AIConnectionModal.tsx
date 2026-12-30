@@ -134,23 +134,32 @@ Reglas obligatorias:
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/90">
+    <div
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-reveal-fade"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="panel-elevated rounded-2xl max-w-2xl w-full overflow-hidden animate-modal-in">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-line-subtle bg-surface-1/60">
           <div className="flex items-center gap-3">
-            <img src="/brand/nerdix-avatar.svg" alt="Nerdix IA" className="w-10 h-10 rounded-xl border border-violet-500/40" />
+            <img src="/brand/nerdix-avatar.svg" alt="Nerdix IA" className="w-10 h-10 rounded-xl border border-line" />
             <div>
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+              <h2 className="font-display text-base font-bold text-white flex items-center gap-2">
                 {isLoginPrompt ? 'Conectar a Nerdix (IA) para esta sesión' : 'Configuración de Nerdix (IA Local y Online)'}
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
                 {isLoginPrompt
                   ? 'Confirma tu motor de IA o actualiza la IP dinámica de tu servidor local antes de empezar.'
                   : 'Elige si deseas usar tu propia IA local, una IA online (con API key cifrada) o el motor integrado.'}
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-surface-3 transition-colors"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -173,8 +182,8 @@ Reglas obligatorias:
           </div>
 
           {showGuide && (
-            <div className="p-4 rounded-xl bg-slate-950 border border-cyan-500/30 space-y-3 text-xs">
-              <div className="flex flex-wrap gap-1.5 border-b border-slate-800 pb-2.5">
+            <div className="p-4 rounded-xl bg-canvas border border-line-subtle space-y-3 text-xs animate-reveal-fade">
+              <div className="flex flex-wrap gap-1.5 border-b border-line-subtle pb-2.5">
                 {[
                   { id: 'ollama' as const, label: '1. Ollama (Local)' },
                   { id: 'lmstudio' as const, label: '2. LM Studio (Local)' },
@@ -186,8 +195,10 @@ Reglas obligatorias:
                     key={tab.id}
                     type="button"
                     onClick={() => setGuideTab(tab.id)}
-                    className={`px-2.5 py-1 rounded-lg font-semibold transition ${
-                      guideTab === tab.id ? 'bg-cyan-500 text-slate-950' : 'bg-slate-900 text-slate-400 hover:text-white'
+                    className={`px-2.5 py-1 rounded-lg font-semibold transition-colors btn-tactile ${
+                      guideTab === tab.id
+                        ? 'bg-surface-3 text-white border border-line'
+                        : 'bg-surface-1 text-slate-400 hover:text-white hover:bg-surface-2 border border-transparent'
                     }`}
                   >
                     {tab.label}
@@ -206,8 +217,8 @@ Reglas obligatorias:
                   </li>
                   <li>
                     Abre una terminal y descarga un modelo recomendado para español técnico:{' '}
-                    <code className="px-1.5 py-0.5 rounded bg-slate-900 text-cyan-300">ollama pull qwen2.5:7b</code> o{' '}
-                    <code className="px-1.5 py-0.5 rounded bg-slate-900 text-cyan-300">ollama pull llama3.1</code>.
+                    <code className="px-1.5 py-0.5 rounded bg-surface-2 text-accent font-mono">ollama pull qwen2.5:7b</code> o{' '}
+                    <code className="px-1.5 py-0.5 rounded bg-surface-2 text-accent font-mono">ollama pull llama3.1</code>.
                   </li>
                   <li>
                     <strong>Si Urraka está en tu mismo PC:</strong> pon URL <code className="text-cyan-300">http://127.0.0.1:11434</code>.
@@ -275,7 +286,7 @@ Reglas obligatorias:
 
               {guideTab === 'train' && (
                 <div className="space-y-3 text-slate-300 leading-relaxed">
-                  <div className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                  <div className="p-3.5 rounded-xl bg-surface-1 border border-line-subtle space-y-1.5">
                     <div className="font-bold text-cyan-300 flex items-center gap-1.5">
                       <GraduationCap className="w-4 h-4" />
                       Opción A — Especializar IA en la Nube (sin GPU, en 2 minutos)
@@ -299,7 +310,7 @@ Reglas obligatorias:
                     </button>
                   </div>
 
-                  <div className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                  <div className="p-3.5 rounded-xl bg-surface-1 border border-line-subtle space-y-1.5">
                     <div className="font-bold text-emerald-300">
                       Opción B — Especializar y Entrenar tu IA Local (Ollama + QLoRA)
                     </div>
@@ -334,10 +345,10 @@ Reglas obligatorias:
                 key={item.id}
                 type="button"
                 onClick={() => handleModeChange(item.id)}
-                className={`p-3.5 rounded-xl border text-left transition ${
+                className={`btn-tactile p-3.5 rounded-xl border text-left transition-colors ${
                   mode === item.id
-                    ? 'bg-cyan-500/15 border-cyan-400 text-white'
-                    : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-600'
+                    ? 'bg-accent/10 border-accent/50 text-white'
+                    : 'bg-canvas border-line-subtle text-slate-400 hover:border-line hover:bg-surface-2/60'
                 }`}
               >
                 <item.icon className={`w-5 h-5 mb-1.5 ${mode === item.id ? 'text-cyan-400' : 'text-slate-500'}`} />
@@ -349,7 +360,7 @@ Reglas obligatorias:
 
           {/* Explicit Local AI Warning */}
           {mode === 'local' && (
-            <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-200 text-xs space-y-1.5">
+            <div className="p-4 rounded-xl bg-amber-950/20 border border-amber-500/25 border-l-2 border-l-amber-400 text-amber-200/90 text-xs space-y-1.5">
               <div className="flex items-center gap-2 font-bold text-amber-300">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 Aviso importante sobre IA Local e IP dinámica
@@ -382,7 +393,7 @@ Reglas obligatorias:
                       setEndpointUrl('http://127.0.0.1:1234/v1');
                     }
                   }}
-                  className="w-full px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+                  className="field-input w-full px-3 py-2.5 rounded-xl text-sm"
                 >
                   <option value="ollama">Ollama (/api/generate)</option>
                   <option value="lmstudio">LM Studio / LocalAI (OpenAI v1)</option>
@@ -394,7 +405,7 @@ Reglas obligatorias:
                   value={modelName}
                   onChange={(e) => setModelName(e.target.value)}
                   placeholder="Ej. llama3.1, qwen2.5, mistral"
-                  className="w-full px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+                  className="field-input w-full px-3 py-2.5 rounded-xl text-sm"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -405,7 +416,7 @@ Reglas obligatorias:
                   value={endpointUrl}
                   onChange={(e) => setEndpointUrl(e.target.value)}
                   placeholder="Ej. http://192.168.1.50:11434 o https://mi-ollama.trycloudflare.com"
-                  className="w-full px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white font-mono"
+                  className="field-input w-full px-3 py-2.5 rounded-xl text-sm font-mono"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -417,7 +428,7 @@ Reglas obligatorias:
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
                   placeholder={currentConfig?.has_api_key ? `Guardada (${currentConfig.api_key_hint}) — dejar vacío para mantener` : 'Opcional'}
-                  className="w-full px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+                  className="field-input w-full px-3 py-2.5 rounded-xl text-sm"
                 />
               </div>
             </div>
@@ -437,7 +448,7 @@ Reglas obligatorias:
                     if (p === 'openai') setModelName('gpt-4o-mini');
                     if (p === 'openai_compatible') setModelName('llama-3.3-70b-versatile');
                   }}
-                  className="w-full px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+                  className="field-input w-full px-3 py-2.5 rounded-xl text-sm"
                 >
                   <option value="gemini">Google Gemini</option>
                   <option value="openai">OpenAI</option>
@@ -450,7 +461,7 @@ Reglas obligatorias:
                   value={modelName}
                   onChange={(e) => setModelName(e.target.value)}
                   placeholder="gemini-2.5-flash / gpt-4o-mini"
-                  className="w-full px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+                  className="field-input w-full px-3 py-2.5 rounded-xl text-sm"
                 />
               </div>
               {provider === 'openai_compatible' && (
@@ -460,7 +471,7 @@ Reglas obligatorias:
                     value={endpointUrl}
                     onChange={(e) => setEndpointUrl(e.target.value)}
                     placeholder="https://api.groq.com/openai/v1"
-                    className="w-full px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white font-mono"
+                    className="field-input w-full px-3 py-2.5 rounded-xl text-sm font-mono"
                   />
                 </div>
               )}
@@ -477,7 +488,7 @@ Reglas obligatorias:
                       ? `Clave guardada cifrada (${currentConfig.api_key_hint}) — escribe para reemplazar`
                       : 'Introduce tu API Key'
                   }
-                  className="w-full px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+                  className="field-input w-full px-3 py-2.5 rounded-xl text-sm"
                 />
               </div>
               <label className="sm:col-span-2 flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
@@ -485,7 +496,7 @@ Reglas obligatorias:
                   type="checkbox"
                   checked={promptOnLogin}
                   onChange={(e) => setPromptOnLogin(e.target.checked)}
-                  className="rounded border-slate-600 bg-slate-950 text-cyan-500"
+                  className="rounded border-line bg-canvas text-accent accent-cyan-400"
                 />
                 Preguntar/confirmar conexión de IA al iniciar sesión
               </label>
@@ -493,7 +504,7 @@ Reglas obligatorias:
           )}
 
           {mode === 'builtin' && (
-            <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-300 leading-relaxed">
+            <div className="p-4 rounded-xl bg-canvas border border-line-subtle text-xs text-slate-300 leading-relaxed">
               El <strong className="text-white">Motor Integrado de Nerdix</strong> funciona siempre sin API keys ni servidor local:
               analiza evidencias, redacta hallazgos/recomendaciones para ENS/ISO 27001/RGPD/NIS2 y sintetiza volcados masivos de +55.000 páginas.
               En cualquier momento puedes cambiar a tu IA Local u Online desde la barra superior.
@@ -503,10 +514,10 @@ Reglas obligatorias:
           {/* Live test results */}
           {testResult && (
             <div
-              className={`p-3.5 rounded-xl border text-xs space-y-2 ${
+              className={`p-3.5 rounded-xl border text-xs space-y-2 animate-reveal-fade ${
                 testResult.reachable
-                  ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-200'
-                  : 'bg-red-500/10 border-red-500/40 text-red-200'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                  : 'bg-red-500/10 border-red-500/30 text-red-200'
               }`}
             >
               <div className="flex items-center gap-2 font-semibold">
@@ -526,7 +537,7 @@ Reglas obligatorias:
                       key={m}
                       type="button"
                       onClick={() => setModelName(m)}
-                      className="px-2 py-0.5 rounded bg-slate-900/80 border border-emerald-500/30 hover:border-cyan-400 text-[11px] font-mono"
+                      className="px-2 py-0.5 rounded bg-canvas border border-emerald-500/30 hover:border-accent text-[11px] font-mono btn-tactile"
                     >
                       {m}
                     </button>
@@ -537,18 +548,18 @@ Reglas obligatorias:
           )}
 
           {error && (
-            <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/40 text-red-300 text-xs">{error}</div>
+            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-200 text-xs animate-reveal-fade">{error}</div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-800 bg-slate-950/60">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-line-subtle bg-canvas/60">
           <button
             type="button"
             onClick={handleTest}
             disabled={testing}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-700 hover:border-cyan-400 text-xs font-semibold text-slate-200 transition"
+            className="btn-secondary inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium"
           >
-            {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+            {testing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
             Probar conexión ahora
           </button>
 
@@ -556,7 +567,7 @@ Reglas obligatorias:
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white"
+              className="btn-secondary px-4 py-2 rounded-xl text-xs font-medium"
             >
               {isLoginPrompt ? 'Continuar sin cambios' : 'Cancelar'}
             </button>
@@ -564,9 +575,9 @@ Reglas obligatorias:
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition"
+              className="btn-primary inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-semibold"
             >
-              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               Guardar y conectar Nerdix
             </button>
           </div>

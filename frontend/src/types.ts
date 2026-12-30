@@ -16,6 +16,7 @@ export interface User {
   is_platform_admin?: boolean;
   email_verified: boolean;
   mfa_enabled: boolean;
+  avatar_data?: string;
   is_active: boolean;
   created_at: string;
 }
@@ -37,16 +38,31 @@ export interface MFASetup {
   qr_svg_data_uri: string;
 }
 
+export interface SupportTicketReply {
+  id: string;
+  author_name: string;
+  author_email: string;
+  is_admin: boolean;
+  message: string;
+  email_delivery_mode: string;
+  created_at: string;
+}
+
 export interface SupportTicket {
   id: string;
+  tenant_id?: string;
+  organization_name?: string;
+  user_name?: string;
   user_email: string;
   category: string;
   priority: string;
   subject: string;
   message: string;
-  status: string;
+  status: 'open' | 'in_progress' | 'resolved' | string;
   email_delivery_mode: string;
+  replies?: SupportTicketReply[];
   created_at: string;
+  updated_at?: string | null;
 }
 
 export interface TenantUsage {
@@ -178,6 +194,34 @@ export interface AIDraftControlResponse {
   suggested_status: ControlStatus;
   suggested_maturity: number;
 }
+
+export type ReportTemplateStyle = 'executive' | 'corporate' | 'technical';
+export type ReportPageSize = 'A4' | 'LETTER';
+export type ReportOrientation = 'portrait' | 'landscape';
+
+export interface ReportBrandingConfig {
+  company_logo_data: string;
+  report_template: ReportTemplateStyle;
+  page_size: ReportPageSize;
+  orientation: ReportOrientation;
+  primary_color: string;
+  accent_color: string;
+  watermark_enabled: boolean;
+  watermark_text: string;
+  watermark_opacity: number;
+  confidentiality_label: string;
+  header_text: string;
+  footer_text: string;
+  show_urraka_branding: boolean;
+  include_cover_page: boolean;
+  include_executive_summary: boolean;
+  include_domain_breakdown: boolean;
+  include_evidence_images: boolean;
+  include_evidence_hashes: boolean;
+  include_massive_analyses: boolean;
+}
+
+export type ReportBrandingUpdate = Partial<Omit<ReportBrandingConfig, 'company_logo_data'>>;
 
 export interface UserAIConfig {
   mode: AIMode;

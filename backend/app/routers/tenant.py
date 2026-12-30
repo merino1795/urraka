@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -13,6 +13,7 @@ from app.schemas import (
     TenantMemberUpdate,
     TenantOut,
     TenantPlanUpdate,
+    TenantUpdate,
     TenantUsageOut,
     UserOut,
 )
@@ -82,6 +83,40 @@ def get_my_tenant(
     tenant = db.get(Tenant, current_user.tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail="Workspace no encontrado.")
+    return serialize_tenant(db, tenant)
+
+
+@router.patch("", response_model=TenantOut)
+def update_my_tenant(
+    payload: TenantUpdate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_tenant_admin(current_user)
+    tenant = db.get(Tenant, current_user.tenant_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Workspace no encontrado.")
+
+    new_name = payload.name.strip()
+    if len(new_name) < 2:
+        raise HTTPException(status_code=400, detail="El nombre de la empresa debe tener al menos 2 caracteres.")
+
+    tenant.name = new_name
+    db.execute(
+        update(User).where(User.tenant_id == tenant.id).values(organization=new_name)
+    )
+    record_audit_log(
+        db,
+        action="tenant.name_updated",
+        resource_type="tenant",
+        resource_id=tenant.id,
+        details=f"Nombre de empresa actualizado a «{new_name}»",
+        user=current_user,
+        ip_address=get_client_ip(request),
+    )
+    db.commit()
+    db.refresh(tenant)
     return serialize_tenant(db, tenant)
 
 
@@ -188,18 +223,44 @@ def update_tenant_member(
     if not member or member.tenant_id != current_user.tenant_id:
         raise HTTPException(status_code=404, detail="Miembro no encontrado en tu organización.")
     if member.role == "owner" and current_user.role != "owner":
-        raise HTTPException(status_code=403, detail="Solo el propietario puede modificar al propietario.")
+        raise HTTPException(status_code=403, detail="Solo el responsable propietario puede modificar al propietario.")
 
     updates = payload.model_dump(exclude_unset=True)
-    for k, v in updates.items():
-        setattr(member, k, v)
+    changed_fields: list[str] = []
+
+    if "full_name" in updates and updates["full_name"] is not None:
+        cleaned = updates["full_name"].strip()
+        if len(cleaned) < 2:
+            raise HTTPException(status_code=400, detail="El nombre debe tener al menos 2 caracteres.")
+        member.full_name = cleaned
+        changed_fields.append("nombre")
+
+    if "role" in updates and updates["role"] is not None:
+        if member.role == "owner":
+            raise HTTPException(status_code=400, detail="No se puede cambiar el rol del propietario de la empresa.")
+        member.role = updates["role"]
+        changed_fields.append(f"rol={updates['role']}")
+
+    if "is_active" in updates and updates["is_active"] is not None:
+        if member.role == "owner" and not updates["is_active"]:
+            raise HTTPException(status_code=400, detail="No se puede desactivar al propietario de la empresa.")
+        member.is_active = updates["is_active"]
+        changed_fields.append(f"activo={updates['is_active']}")
+
+    if "new_password" in updates and updates["new_password"]:
+        validate_password_strength(updates["new_password"])
+        member.password_hash = hash_password(updates["new_password"])
+        changed_fields.append("contraseña_restablecida")
+
+    if not changed_fields:
+        return UserOut.model_validate(member)
 
     record_audit_log(
         db,
         action="tenant.member_updated",
         resource_type="user",
         resource_id=member.id,
-        details=f"Miembro {member.email} actualizado ({updates})",
+        details=f"Miembro {member.email} actualizado ({', '.join(changed_fields)})",
         user=current_user,
         ip_address=get_client_ip(request),
     )

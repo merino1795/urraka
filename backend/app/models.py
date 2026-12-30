@@ -80,6 +80,7 @@ class Tenant(Base):
     ai_monthly_quota: Mapped[int] = mapped_column(Integer, default=30, nullable=False)
     ai_used_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     retention_days: Mapped[int] = mapped_column(Integer, default=365, nullable=False)
+    report_branding_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -154,6 +155,11 @@ class User(Base):
     mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     mfa_secret_encrypted: Mapped[str] = mapped_column(Text, default="", nullable=False)
     mfa_recovery_codes_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    password_reset_token_hash: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    password_reset_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    password_reset_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    password_reset_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    avatar_data: Mapped[str] = mapped_column(Text, default="", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -448,7 +454,11 @@ class SupportTicket(Base):
     message: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(24), default="open", nullable=False)  # open | in_progress | resolved
     email_delivery_mode: Mapped[str] = mapped_column(String(32), default="local_simulated", nullable=False)
+    replies_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
 
 
 class BillingInvoice(Base):

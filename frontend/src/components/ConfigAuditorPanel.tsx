@@ -182,50 +182,50 @@ export const ConfigAuditorPanel: React.FC<Props> = ({ storageConfig }) => {
 
   return (
     <div className="space-y-6">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="panel rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-white flex items-center gap-2">
-            <Server className="w-5 h-5 text-cyan-400" />
-            Auditoría Automática de Configuraciones de Servidor (Sin Subir Contraseñas)
+          <h3 className="font-display text-base font-bold text-white flex items-center gap-2">
+            <Server className="w-4 h-4 text-accent" />
+            Auditoría Automática de Configuraciones (Sin Subir Contraseñas)
           </h3>
-          <p className="text-xs text-slate-300 mt-0.5 max-w-3xl">
-            Revisa automáticamente <strong>SSH, Nginx, Apache, Docker, Kubernetes, bases de datos y <code>.env</code></strong>{' '}
-            censurando cualquier contraseña <strong>en el propio servidor</strong> antes de enviar el resumen a Urraka.
+          <p className="text-xs text-slate-400 mt-0.5 max-w-3xl leading-relaxed">
+            Revisa automáticamente <strong className="text-slate-200">SSH, Nginx, Apache, Docker, Kubernetes, bases de datos y <code className="font-mono">.env</code></strong>{' '}
+            censurando cualquier contraseña <strong className="text-slate-200">en el propio servidor</strong> antes de enviar el resumen a Urraka.
           </p>
         </div>
         <button
           type="button"
           disabled={bundleBusy}
           onClick={handleRunDemoSnapshot}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/40 text-violet-200 text-xs font-bold transition"
+          className="btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-violet-500/30 hover:border-violet-400/50 text-violet-200 text-xs font-medium"
         >
-          <Sparkles className="w-3.5 h-3.5" />
+          <Sparkles className="w-3.5 h-3.5 text-violet-300" />
           Probar con servidor de ejemplo
         </button>
       </div>
 
       {msg && (
-        <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-400/50 text-emerald-100 text-xs flex items-center gap-2">
+        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 border-l-2 border-l-emerald-400 text-emerald-100 text-xs flex items-center gap-2 animate-reveal-fade">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           {msg}
         </div>
       )}
       {error && (
-        <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/40 text-red-300 text-xs">{error}</div>
+        <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-200 text-xs animate-reveal-fade">{error}</div>
       )}
 
-      {/* === AUTOMATIC REAL-SERVER CONFIG SCANNING (LOCAL AGENT + 1-COMMAND SCRIPT) === */}
+      {/* === AUTOMATIC REAL-SERVER CONFIG SCANNING === */}
       <div className="grid lg:grid-cols-2 gap-5">
         {/* Card A: 1-Click Automatic Local Agent Scanner */}
-        <div className="bg-slate-900 border border-cyan-500/30 rounded-2xl p-5 space-y-4">
+        <div className="panel rounded-2xl p-5 space-y-4">
           <div>
-            <h4 className="text-sm font-bold text-white flex items-center gap-2">
-              <HardDrive className="w-4 h-4 text-cyan-400" />
-              Opción 1 · Escaneo Automático en tu PC / Servidor (Agente Local)
+            <h4 className="font-display text-sm font-bold text-white flex items-center gap-2">
+              <HardDrive className="w-4 h-4 text-accent" />
+              Opción 1 · Escaneo Automático (Agente Local)
             </h4>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-slate-400 mt-1 leading-relaxed">
               Tu Agente Local busca automáticamente archivos de configuración en una carpeta autorizada (y en{' '}
-              <code>/etc/</code> en Linux), <strong>censura las contraseñas en tu propio equipo</strong> y muestra aquí el diagnóstico completo.
+              <code className="font-mono text-slate-300">/etc/</code> en Linux), <strong className="text-slate-200">censura las contraseñas en origen</strong> y muestra el diagnóstico.
             </p>
           </div>
 
@@ -235,7 +235,7 @@ export const ConfigAuditorPanel: React.FC<Props> = ({ storageConfig }) => {
               <input
                 value={agentUrl}
                 onChange={(e) => setAgentUrl(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono"
+                className="field-input w-full px-3 py-2 rounded-xl text-xs font-mono"
               />
             </div>
             <div>
@@ -244,7 +244,7 @@ export const ConfigAuditorPanel: React.FC<Props> = ({ storageConfig }) => {
                 value={scanDir}
                 onChange={(e) => setScanDir(e.target.value)}
                 placeholder=". o C:\mi-servidor"
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono"
+                className="field-input w-full px-3 py-2 rounded-xl text-xs font-mono"
               />
             </div>
           </div>
@@ -254,32 +254,32 @@ export const ConfigAuditorPanel: React.FC<Props> = ({ storageConfig }) => {
               type="checkbox"
               checked={includeSysPaths}
               onChange={(e) => setIncludeSysPaths(e.target.checked)}
-              className="rounded border-slate-700 bg-slate-950 text-cyan-500"
+              className="rounded border-line bg-canvas text-accent accent-cyan-400"
             />
-            En Linux, revisar también rutas estándar del servidor (/etc/ssh, /etc/nginx, /etc/apache2, /etc/redis)
+            En Linux, revisar también rutas estándar (/etc/ssh, /etc/nginx, /etc/apache2, /etc/redis)
           </label>
 
           <button
             type="button"
             disabled={bundleBusy}
             onClick={handleAutoScanLocalAgent}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs transition"
+            className="btn-primary w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl disabled:opacity-50 font-semibold text-xs"
           >
-            {bundleBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Server className="w-4 h-4" />}
-            {bundleBusy ? 'Escaneando configuraciones del servidor...' : 'Escanear configuraciones de este equipo automáticamente'}
+            {bundleBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Server className="w-3.5 h-3.5" />}
+            {bundleBusy ? 'Escaneando configuraciones...' : 'Escanear configuraciones automáticamente'}
           </button>
         </div>
 
-        {/* Card B: 1-Command Read-Only Collector Script (Linux / Windows) */}
-        <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-5 space-y-4">
+        {/* Card B: 1-Command Read-Only Collector Script */}
+        <div className="panel rounded-2xl p-5 space-y-4">
           <div>
-            <h4 className="text-sm font-bold text-white flex items-center gap-2">
+            <h4 className="font-display text-sm font-bold text-white flex items-center gap-2">
               <Terminal className="w-4 h-4 text-emerald-400" />
-              Opción 2 · Script Ligero de 1 Comando (Cualquier Servidor Linux / Windows)
+              Opción 2 · Script de 1 Comando (Linux / Windows)
             </h4>
-            <p className="text-xs text-slate-400 mt-1">
-              Sin instalar el Agente Local: descarga este script de <strong>solo lectura</strong>, ejecútalo en tu servidor
-              (censura todas las contraseñas en origen) y carga el archivo <code>urraka_server_snapshot.json</code> resultante.
+            <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+              Sin instalar el Agente Local: descarga este script de <strong className="text-slate-200">solo lectura</strong>, ejecútalo en tu servidor
+              (censura secretos en origen) y carga el archivo <code className="font-mono text-slate-300">urraka_server_snapshot.json</code>.
             </p>
           </div>
 
@@ -287,29 +287,29 @@ export const ConfigAuditorPanel: React.FC<Props> = ({ storageConfig }) => {
             <button
               type="button"
               onClick={() => api.downloadCollectorScript('linux')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-emerald-300"
+              className="btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-emerald-300"
             >
               <Download className="w-3.5 h-3.5" />
-              Descargar Script Linux (.sh)
+              Script Linux (.sh)
             </button>
             <button
               type="button"
               onClick={() => api.downloadCollectorScript('windows')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-cyan-300"
+              className="btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-accent"
             >
               <Download className="w-3.5 h-3.5" />
-              Descargar Script Windows (.ps1)
+              Script Windows (.ps1)
             </button>
           </div>
 
-          <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 font-mono text-[11px] text-slate-300 space-y-1">
+          <div className="p-3 rounded-xl bg-canvas border border-line-subtle font-mono text-[11px] text-slate-300 space-y-1">
             <div># Linux: bash urraka_config_collector.sh /ruta/proyecto</div>
             <div># Windows: .\urraka_config_collector.ps1 -ScanDir "C:\ruta"</div>
           </div>
 
-          <label className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer transition">
+          <label className="btn-accent w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-xs cursor-pointer">
             <FileJson className="w-4 h-4" />
-            Cargar urraka_server_snapshot.json y auditar todo el servidor
+            Cargar urraka_server_snapshot.json y auditar
             <input
               type="file"
               className="hidden"
@@ -322,19 +322,19 @@ export const ConfigAuditorPanel: React.FC<Props> = ({ storageConfig }) => {
 
       {/* === MULTI-FILE SERVER BUNDLE RESULTS === */}
       {bundleResult && (
-        <div className="bg-slate-900 border border-cyan-500/40 rounded-2xl p-6 space-y-5">
+        <div className="panel rounded-2xl p-6 space-y-5 animate-reveal-up">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-center gap-4">
               <div className={`px-4 py-3 rounded-2xl border text-center min-w-[96px] ${scoreTone(bundleResult.score)}`}>
-                <div className="text-2xl font-extrabold">{bundleResult.score}</div>
-                <div className="text-[10px] font-bold uppercase">{bundleResult.grade}</div>
+                <div className="font-display text-2xl font-extrabold tabular-nums">{bundleResult.score}</div>
+                <div className="text-[10px] font-mono font-bold uppercase">{bundleResult.grade}</div>
               </div>
               <div>
-                <h4 className="text-lg font-extrabold text-white flex items-center gap-2">
-                  <Server className="w-5 h-5 text-cyan-400" />
+                <h4 className="font-display text-lg font-bold text-white flex items-center gap-2">
+                  <Server className="w-4 h-4 text-accent" />
                   Servidor: {bundleResult.server_name}
                 </h4>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
                   {bundleResult.os_info || 'SO genérico'} · {bundleResult.files_scanned} archivo(s) ({bundleResult.lines_scanned} líneas) ·{' '}
                   <strong className="text-amber-300">{bundleResult.findings_count} fallo(s)</strong>
                   {bundleResult.secrets_redacted_count > 0 && (
@@ -349,16 +349,16 @@ export const ConfigAuditorPanel: React.FC<Props> = ({ storageConfig }) => {
             <button
               type="button"
               onClick={handleDownloadBundleFixGuide}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold"
+              className="btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold"
             >
               <Download className="w-3.5 h-3.5" />
-              Descargar Guía Completa del Servidor (.md)
+              Descargar Guía (.md)
             </button>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 leading-relaxed">
-            <div className="font-bold text-cyan-300 mb-1 flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4" />
+          <div className="p-4 rounded-xl bg-canvas border border-line-subtle text-xs text-slate-300 leading-relaxed">
+            <div className="font-mono text-[10px] uppercase tracking-wider font-semibold text-accent mb-1.5 flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5" />
               Resumen de Nerdix ({bundleResult.provider_used})
             </div>
             <p className="whitespace-pre-line">{bundleResult.nerdix_summary}</p>
@@ -369,15 +369,15 @@ export const ConfigAuditorPanel: React.FC<Props> = ({ storageConfig }) => {
             {bundleResult.file_summaries.map((fs) => (
               <div
                 key={fs.filename}
-                className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                className="p-3 rounded-xl bg-canvas border border-line-subtle flex items-center justify-between gap-2 text-xs"
               >
                 <div className="min-w-0">
-                  <div className="font-mono font-bold text-white truncate">{fs.filename}</div>
-                  <div className="text-[10px] text-slate-400 uppercase">
+                  <div className="font-mono font-semibold text-white truncate">{fs.filename}</div>
+                  <div className="text-[10px] font-mono text-slate-500 uppercase tabular-nums">
                     {fs.detected_type} · {fs.findings_count} fallo(s)
                   </div>
                 </div>
-                <span className={`px-2 py-1 rounded-lg border font-mono font-bold text-xs ${scoreTone(fs.score)}`}>
+                <span className={`px-2 py-1 rounded-lg border font-mono font-bold text-xs tabular-nums ${scoreTone(fs.score)}`}>
                   {fs.score}/100
                 </span>
               </div>
@@ -388,27 +388,29 @@ export const ConfigAuditorPanel: React.FC<Props> = ({ storageConfig }) => {
           {bundleResult.findings.length > 0 && (
             <div className="space-y-3">
               {bundleResult.findings.map((f, idx) => (
-                <div key={`${f.filename}-${f.rule_id}-${f.line}-${idx}`} className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
+                <div key={`${f.filename}-${f.rule_id}-${f.line}-${idx}`} className="p-4 rounded-xl bg-canvas border border-line-subtle space-y-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className={`px-2 py-0.5 rounded border text-[10px] font-bold uppercase ${SEV_STYLE[f.severity]}`}>
+                      <span className={`px-2 py-0.5 rounded-md border text-[10px] font-mono font-semibold uppercase ${SEV_STYLE[f.severity]}`}>
                         {SEV_LABEL[f.severity] || f.severity}
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 font-mono text-cyan-300 text-[11px]">
-                        {f.filename} · Línea {f.line}
+                      <span className="px-2 py-0.5 rounded bg-surface-1 border border-line-subtle font-mono text-accent text-[11px]">
+                        {f.filename} · L{f.line}
                       </span>
-                      <span className="font-bold text-white">{f.title}</span>
+                      <span className="font-semibold text-white">{f.title}</span>
                     </div>
                     <span className="text-[10px] font-mono text-violet-300">{f.mapped_controls.join(' · ')}</span>
                   </div>
-                  <div className="p-2 rounded bg-slate-900 border border-slate-800 font-mono text-[11px] text-red-200 break-all">
+                  <div className="p-2 rounded-lg bg-surface-1 border border-line-subtle font-mono text-[11px] text-red-200 break-all">
                     {f.line_preview}
                   </div>
                   <p className="text-slate-300">
-                    <strong className="text-amber-200">Qué riesgo tiene:</strong> {f.plain_risk}
+                    <strong className="text-amber-200">Riesgo:</strong> {f.plain_risk}
                   </p>
-                  <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30">
-                    <div className="text-[11px] font-bold text-emerald-300 mb-0.5">Configuración segura recomendada:</div>
+                  <div className="p-2.5 rounded-lg bg-emerald-500/[0.07] border border-emerald-500/25">
+                    <div className="text-[10px] font-mono uppercase tracking-wider font-semibold text-emerald-300 mb-1">
+                      Configuración segura recomendada
+                    </div>
                     <pre className="font-mono text-[11px] text-emerald-100 whitespace-pre-wrap">{f.secure_fix}</pre>
                   </div>
                 </div>

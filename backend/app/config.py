@@ -72,6 +72,8 @@ class Settings(BaseSettings):
     # Caducidad y rate limit
     login_rate_limit_max_attempts: int = 10
     login_rate_limit_window_seconds: int = 300
+    password_reset_token_minutes: int = 30
+    password_reset_cooldown_hours: int = 24
 
     # Correo transaccional SMTP (verificación de cuenta, soporte, alertas)
     smtp_host: str = ""
@@ -107,7 +109,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
-        if self.app_env == "production":
+        # Block DEFAULT_DEV_SECRET in production AND self_hosted modes
+        if self.app_env in {"production", "self_hosted"}:
             if self.secret_key == DEFAULT_DEV_SECRET or len(self.secret_key) < 32:
                 raise ValueError(
                     "SECRET_KEY debe configurarse con al menos 32 caracteres aleatorios en producción."
