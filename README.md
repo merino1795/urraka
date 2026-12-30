@@ -12,6 +12,18 @@
 
 # Urraka · Plataforma SaaS / Self-Hosted de Ciberseguridad y Cumplimiento asistida por Nerdix
 
+<p align="center">
+  <a href="https://urraka-saas-zxqi.onrender.com" target="_blank">
+    <img src="https://img.shields.io/badge/Demo%20en%20vivo%20(Render)-urraka--saas--zxqi.onrender.com-22D3EE?style=for-the-badge&logo=render&logoColor=080B10" alt="Abrir Demo en Render" />
+  </a>
+  &nbsp;
+  <a href="https://urraka-saas-zxqi.onrender.com/docs" target="_blank">
+    <img src="https://img.shields.io/badge/API%20Swagger%20Docs-%2Fdocs-0F172A?style=for-the-badge&logo=fastapi&logoColor=22D3EE" alt="API Swagger Docs" />
+  </a>
+</p>
+
+> **Probar online ahora:** accede directamente a la versión desplegada en Render en **[https://urraka-saas-zxqi.onrender.com](https://urraka-saas-zxqi.onrender.com)** *(al estar en plan gratuito de Render, el primer arranque en frío puede tardar ~25–30 segundos en despertar)*.
+
 **Urraka** es una plataforma integral de ciberseguridad defensiva y cumplimiento normativo (**Web React + API FastAPI + Agente Local Soberano + App Android Flutter**) diseñada con una interfaz profesional *Obsidian Glass* y pensada tanto para empresas que empiezan (**Test Rápido en lenguaje sencillo y Ayuda Guiada paso a paso**) como para equipos técnicos y auditores (**ENS RD 311/2022**, **ISO/IEC 27001:2022**, **RGPD/LOPDGDD** y **Directiva NIS2**).
 
 ---
