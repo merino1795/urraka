@@ -63,6 +63,13 @@
 - **BYOAI (Local u Online)**: conecta **Google Gemini**, **OpenAI** o IA local (**Ollama / LM Studio**) con API Keys cifradas (**Fernet AES+HMAC**), validación anti-SSRF y **verificación automática de IP dinámica al iniciar sesión**.
 - **Kit de Entrenamiento Propio (`ml-training/`)**: generador de dataset SFT/DPO anonimizado (`build_compliance_dataset.py`), configuración QLoRA 4-bit (`qlora_config.yaml`) y `Modelfile.ollama` para `nerdix-auditor:7b`.
 
+### 7. App Android Complementaria en Flutter (`Urraka Field`)
+- Diseñada con estética **Obsidian Glass** y el escudo oficial para auditar en campo y dejar todos los datos listos para emitir los informes en **Urraka Web**:
+  - **Acceso seguro**: 2FA/TOTP y códigos de recuperación, renovación automática de sesión (`refresh_token`), recuperación de contraseña por correo y servidor configurable (apuntando por defecto a `https://urraka-saas-zxqi.onrender.com`).
+  - **Captura de evidencias SHA-256**: fotos de cámara, galería y documentos con verificación de integridad en 1 toque y soporte Zero-Leakage para Agente Local.
+  - **Test Rápido Sencillo en Campo**: las mismas **75 preguntas claras** con guardado local, filtro de pendientes y diagnóstico de brechas por normativa.
+  - **Mi Perfil y Soporte**: editar nombre, foto de perfil, contraseña, Nerdix IA y tickets de soporte con respuestas del Admin.
+
 ---
 
 ## Estructura del Repositorio
@@ -128,13 +135,16 @@ pip install -r requirements.txt
 uvicorn agent:app --host 127.0.0.1 --port 8787
 ```
 
-### 4. App Android (Flutter)
+### 4. App Android (`Urraka Field` · Flutter)
 ```powershell
 cd mobile
 flutter pub get
+flutter test
 flutter run
+# Generar APK release listo para instalar en Android:
+flutter build apk --release
 ```
-*(En emulador Android usa `http://10.0.2.2:8000`; en dispositivo físico usa la IP de tu PC o tu URL de Render).*
+*(Configurada por defecto contra `https://urraka-saas-zxqi.onrender.com`; editable desde el botón «Servidor» del login para usar `http://10.0.2.2:8000` en emulador o la IP local de tu PC).*
 
 ---
 

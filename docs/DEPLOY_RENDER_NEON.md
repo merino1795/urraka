@@ -57,7 +57,7 @@ Sin variables de Stripe, Urraka funciona en **Modo Sandbox** para demostraciones
   ```
   Copia la URL `https://xxxx.trycloudflare.com` en el modal **"Conectar tu IA para esta sesión"** que aparece automáticamente en cada inicio de sesión.
 
-## Paso 7: Conectar la App Android (Flutter)
-1. Abre la app `Urraka Field` en tu móvil Android o emulador.
-2. En el campo **URL Servidor Urraka**, pon `https://tu-servicio.onrender.com` (o `http://10.0.2.2:8000` si usas emulador local).
-3. Inicia sesión: todas las fotos de cámara, documentos y notas de campo se sincronizarán en tiempo real con SHA-256 hacia tu auditoría.
+## Paso 7: Conectar la App Android (`Urraka Field` · Flutter)
+1. Compila o instala el APK release (`cd mobile && flutter build apk --release`).
+2. Abre la app `Urraka Field` en tu móvil Android (viene preconfigurada contra `https://urraka-saas-zxqi.onrender.com`, editable desde el botón **«Servidor»** del login si usas otra URL o `http://10.0.2.2:8000` en emulador).
+3. Inicia sesión (soporta 2FA y recuperación de contraseña): todas las fotos de cámara, documentos, Test Rápido sencillo y notas de campo se sincronizarán en tiempo real con SHA-256 hacia tu auditoría web.

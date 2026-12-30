@@ -1,7 +1,7 @@
 name: urraka_mobile
-description: App Android complementaria de Urraka para recopilar evidencias de campo (cámara, documentos, notas) en auditorías de ciberseguridad.
+description: App Android complementaria de Urraka Field para recopilar evidencias de campo, responder el Test Rápido y sincronizar auditorías en tiempo real.
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -13,6 +13,8 @@ dependencies:
   flutter_secure_storage: ^9.2.2
   image_picker: ^1.1.2
   file_picker: ^8.1.4
+  flutter_svg: ^2.0.10+1
+  shared_preferences: ^2.3.2
 
 dev_dependencies:
   flutter_test:
@@ -21,3 +23,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/urraka-shield.svg

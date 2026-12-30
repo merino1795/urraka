@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../services/api_service.dart';
+import '../theme/urraka_theme.dart';
 
 Future<void> showAIConnectionDialog(
   BuildContext context,
@@ -28,10 +30,14 @@ Future<void> showAIConnectionDialog(
     barrierDismissible: !isLoginPrompt,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) => AlertDialog(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: UrrakaColors.surface1,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: UrrakaColors.borderStrong),
+        ),
         title: Text(
-          isLoginPrompt ? 'Conectar a Nerdix (IA) para esta sesión' : 'Configuración de Nerdix (IA Local / Online)',
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          isLoginPrompt ? 'Conectar Nerdix IA para esta sesión' : 'Configuración de Nerdix IA',
+          style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -67,20 +73,20 @@ Future<void> showAIConnectionDialog(
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.12),
-                    border: Border.all(color: Colors.amber.withValues(alpha: 0.5)),
-                    borderRadius: BorderRadius.circular(10),
+                    color: UrrakaColors.amber.withValues(alpha: 0.12),
+                    border: Border.all(color: UrrakaColors.amber.withValues(alpha: 0.45)),
+                    borderRadius: BorderRadius.circular(11),
                   ),
                   child: const Text(
                     'Aviso IA Local: el servicio IA solo funcionará mientras tu equipo/servidor local esté encendido. '
-                    'En cada inicio de sesión solicitamos confirmar la IP/URL para evitar cortes por IP dinámica.',
-                    style: TextStyle(fontSize: 12, color: Colors.amberAccent),
+                    'En cada inicio de sesión confirmamos la IP/URL por si cambió.',
+                    style: TextStyle(fontSize: 11.5, color: Color(0xFFFDE68A)),
                   ),
                 ),
               if (mode != 'builtin') ...[
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: provider,
+                  initialValue: provider,
                   decoration: const InputDecoration(labelText: 'Proveedor'),
                   items: (mode == 'local'
                           ? const [
@@ -124,7 +130,7 @@ Future<void> showAIConnectionDialog(
                   testMessage!,
                   style: TextStyle(
                     fontSize: 12,
-                    color: (testOk ?? false) ? Colors.greenAccent : Colors.redAccent,
+                    color: (testOk ?? false) ? UrrakaColors.emerald : UrrakaColors.danger,
                   ),
                 ),
               ],
@@ -152,7 +158,7 @@ Future<void> showAIConnectionDialog(
                     } catch (e) {
                       setState(() {
                         testOk = false;
-                        testMessage = e.toString();
+                        testMessage = e.toString().replaceFirst('Exception: ', '');
                       });
                     } finally {
                       setState(() => busy = false);
@@ -182,7 +188,7 @@ Future<void> showAIConnectionDialog(
                     } catch (e) {
                       setState(() {
                         testOk = false;
-                        testMessage = e.toString();
+                        testMessage = e.toString().replaceFirst('Exception: ', '');
                       });
                     } finally {
                       setState(() => busy = false);
