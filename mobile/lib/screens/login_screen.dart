@@ -82,8 +82,32 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  bool _isLocalHost(String url) {
+    final uri = Uri.tryParse(url);
+    final host = (uri?.host ?? '').toLowerCase();
+    if (host.isEmpty) return false;
+    if (host == 'localhost' || host == '127.0.0.1' || host == '10.0.2.2' || host.endsWith('.local')) {
+      return true;
+    }
+    return RegExp(r'^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)').hasMatch(host);
+  }
+
   Future<void> _finishLogin() async {
-    await showAIConnectionDialog(context, widget.api, isLoginPrompt: true);
+    try {
+      final cfg = await widget.api.getAIConfig();
+      final mode = (cfg['mode'] ?? 'builtin') as String;
+      final lastStatus = (cfg['last_status'] ?? 'unverified') as String;
+      final endpoint = (cfg['endpoint_url'] ?? '') as String;
+
+      final needsPrompt = lastStatus == 'unverified' ||
+          (mode == 'local' && !(_isLocalHost(widget.api.baseUrl) && _isLocalHost(endpoint)));
+
+      if (needsPrompt && mounted) {
+        await showAIConnectionDialog(context, widget.api, isLoginPrompt: true);
+      }
+    } catch (_) {
+      // Never block login if AI config check fails
+    }
     if (!mounted) return;
     Navigator.of(context).pushReplacement(urrakaRoute(AuditsScreen(api: widget.api)));
   }

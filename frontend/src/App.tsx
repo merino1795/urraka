@@ -70,6 +70,39 @@ type ActiveTab =
   | 'saas'
   | 'platform_admin';
 
+function isDirectLocalEndpoint(url: string): boolean {
+  if (!url) return false;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.endsWith('.local')) return true;
+    if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(host)) return true;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+function isRunningLocally(): boolean {
+  const host = window.location.hostname.toLowerCase();
+  if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.endsWith('.local')) return true;
+  return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(host);
+}
+
+function shouldPromptAiOnLogin(cfg: UserAIConfig): boolean {
+  // 1. Never configured yet -> ask once
+  if (cfg.last_status === 'unverified') return true;
+  // 2. Builtin or Online already configured -> do NOT prompt on login
+  if (cfg.mode === 'builtin' || cfg.mode === 'online') return false;
+  // 3. Local AI: skip prompt when both Urraka and the AI server are running locally (localhost/LAN)
+  if (cfg.mode === 'local') {
+    if (isRunningLocally() && isDirectLocalEndpoint(cfg.endpoint_url)) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
 const TAB_ORDER: ActiveTab[] = [
   'platform_admin',
   'questionnaire',
@@ -337,7 +370,7 @@ export function App() {
     setStorageConfig(stCfg);
     setNewOrg(t.name);
 
-    if (isFreshLogin && (cfg.mode === 'local' || cfg.prompt_on_login)) {
+    if (isFreshLogin && shouldPromptAiOnLogin(cfg)) {
       setAiLoginPrompt(true);
       setAiModalOpen(true);
     }

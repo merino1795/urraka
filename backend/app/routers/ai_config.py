@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import ipaddress
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
@@ -23,10 +25,71 @@ from app.security import get_client_ip, get_current_user, record_audit_log
 router = APIRouter(prefix="/api/v1/ai-config", tags=["Configuración IA (Local y Online)"])
 
 
+def _is_direct_local_host(url: str) -> bool:
+    """Return True if URL points directly to localhost or a private LAN IP (not a temporary public tunnel)."""
+    if not url:
+        return False
+    try:
+        host = (urlparse(url).hostname or "").lower()
+    except Exception:
+        return False
+    if not host:
+        return False
+    if host in {"localhost", "127.0.0.1", "::1", "host.docker.internal"} or host.endswith(".local"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+        return ip.is_loopback or ip.is_private
+    except ValueError:
+        return False
+
+
+def _is_local_request_origin(request: Request) -> bool:
+    """Return True if Urraka itself is being accessed locally (localhost / LAN) rather than from cloud hosting."""
+    host_header = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(":")[0].lower()
+    if host_header in {"localhost", "127.0.0.1", "::1"} or host_header.endswith(".local"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host_header)
+        return ip.is_loopback or ip.is_private
+    except ValueError:
+        return False
+
+
 def get_or_create_ai_config(db: Session, user: User) -> UserAIConfig:
     cfg = db.scalar(select(UserAIConfig).where(UserAIConfig.user_id == user.id))
     if not cfg:
-        cfg = UserAIConfig(user_id=user.id, mode="builtin", provider="builtin", prompt_on_login=True)
+        # If the company (tenant) already configured builtin or online AI, inherit it silently without prompting again
+        tenant_default = db.scalar(
+            select(UserAIConfig)
+            .join(User, User.id == UserAIConfig.user_id)
+            .where(
+                User.tenant_id == user.tenant_id,
+                UserAIConfig.last_status != "unverified",
+                UserAIConfig.mode.in_(["builtin", "online"]),
+            )
+            .order_by(UserAIConfig.updated_at.desc())
+        )
+        if tenant_default:
+            cfg = UserAIConfig(
+                user_id=user.id,
+                mode=tenant_default.mode,
+                provider=tenant_default.provider,
+                endpoint_url=tenant_default.endpoint_url,
+                model_name=tenant_default.model_name,
+                api_key_encrypted=tenant_default.api_key_encrypted,
+                api_key_hint=tenant_default.api_key_hint,
+                prompt_on_login=False,
+                last_status="configured",
+            )
+        else:
+            cfg = UserAIConfig(
+                user_id=user.id,
+                mode="builtin",
+                provider="builtin",
+                prompt_on_login=True,
+                last_status="unverified",
+            )
         db.add(cfg)
         db.commit()
         db.refresh(cfg)
@@ -71,7 +134,18 @@ def save_my_ai_config(
     cfg.provider = payload.provider
     cfg.endpoint_url = validated_url
     cfg.model_name = payload.model_name.strip()
-    cfg.prompt_on_login = True if payload.mode == "local" else payload.prompt_on_login
+
+    # Smart login prompt policy:
+    # - Builtin / Online: never nag on login unless user explicitly opted in (builtin always False).
+    # - Local on same local machine/LAN: no need to prompt on login.
+    # - Local via remote tunnel / cloud deployment: prompt on login so user can refresh dynamic IP/tunnel URL.
+    if payload.mode == "builtin":
+        cfg.prompt_on_login = False
+    elif payload.mode == "local":
+        same_local_env = _is_local_request_origin(request) and _is_direct_local_host(validated_url)
+        cfg.prompt_on_login = False if same_local_env else True
+    else:
+        cfg.prompt_on_login = bool(payload.prompt_on_login)
 
     if payload.clear_api_key:
         cfg.api_key_encrypted = ""

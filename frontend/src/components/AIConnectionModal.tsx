@@ -61,7 +61,8 @@ Reglas obligatorias:
       setProvider(currentConfig.provider);
       setEndpointUrl(currentConfig.endpoint_url);
       setModelName(currentConfig.model_name);
-      setPromptOnLogin(currentConfig.prompt_on_login);
+      // Only default prompt_on_login to true for local AI; builtin/online shouldn't nag on login
+      setPromptOnLogin(currentConfig.mode === 'local' ? currentConfig.prompt_on_login : false);
       setApiKey('');
       setTestResult(null);
       setError('');
@@ -78,6 +79,7 @@ Reglas obligatorias:
       setProvider('builtin');
       setEndpointUrl('');
       setModelName('');
+      setPromptOnLogin(false);
     } else if (nextMode === 'local') {
       setProvider(provider === 'lmstudio' ? 'lmstudio' : 'ollama');
       if (!endpointUrl) setEndpointUrl('http://127.0.0.1:11434');
@@ -86,6 +88,7 @@ Reglas obligatorias:
     } else {
       setProvider(provider === 'openai' || provider === 'openai_compatible' ? provider : 'gemini');
       if (!modelName) setModelName('gemini-2.5-flash');
+      setPromptOnLogin(false);
     }
   };
 
@@ -122,7 +125,7 @@ Reglas obligatorias:
         endpoint_url: endpointUrl,
         model_name: modelName,
         api_key: apiKey || undefined,
-        prompt_on_login: mode === 'local' ? true : promptOnLogin,
+        prompt_on_login: mode === 'builtin' ? false : mode === 'local' ? true : promptOnLogin,
       });
       onSaved(saved);
       onClose();

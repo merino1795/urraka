@@ -182,7 +182,7 @@ Future<void> showAIConnectionDialog(
                         'endpoint_url': endpointCtrl.text.trim(),
                         'model_name': modelCtrl.text.trim(),
                         if (apiKeyCtrl.text.trim().isNotEmpty) 'api_key': apiKeyCtrl.text.trim(),
-                        'prompt_on_login': true,
+                        'prompt_on_login': mode == 'local',
                       });
                       if (ctx.mounted) Navigator.of(ctx).pop();
                     } catch (e) {
