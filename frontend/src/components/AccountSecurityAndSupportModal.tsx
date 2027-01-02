@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Building2,
   Camera,
   Check,
@@ -30,6 +31,7 @@ interface Props {
   onClose: () => void;
   onUserUpdated: (u: User) => void;
   onTenantUpdated?: (t: Tenant) => void;
+  onAccountErased?: () => void;
   onDemoCodeReceived: (code: string) => void;
 }
 
@@ -42,6 +44,7 @@ export const AccountSecurityAndSupportModal: React.FC<Props> = ({
   onClose,
   onUserUpdated,
   onTenantUpdated,
+  onAccountErased,
   onDemoCodeReceived,
 }) => {
   const [tab, setTab] = useState<'profile' | 'security' | 'support'>(initialTab);
@@ -54,6 +57,10 @@ export const AccountSecurityAndSupportModal: React.FC<Props> = ({
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showDeleteBox, setShowDeleteBox] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleteOrgToo, setDeleteOrgToo] = useState(false);
   const isCompanyManager = user.role === 'owner' || user.role === 'admin';
 
   // Email verification
@@ -87,6 +94,10 @@ export const AccountSecurityAndSupportModal: React.FC<Props> = ({
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setShowDeleteBox(false);
+      setDeletePassword('');
+      setDeleteConfirmText('');
+      setDeleteOrgToo(false);
       setPendingAvatarFile(null);
       setNotice('');
       setErr('');
@@ -185,6 +196,33 @@ export const AccountSecurityAndSupportModal: React.FC<Props> = ({
       setNotice('Contraseña cambiada correctamente.');
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : 'No se pudo cambiar la contraseña');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteMyAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr('');
+    setNotice('');
+    if (deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR') {
+      setErr('Escribe la palabra ELIMINAR para confirmar el borrado definitivo de tu cuenta.');
+      return;
+    }
+    if (!deletePassword) {
+      setErr('Introduce tu contraseña actual para confirmar el borrado.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.deleteMyAccount({
+        password: deletePassword,
+        delete_organization: user.role === 'owner' && deleteOrgToo,
+      });
+      onClose();
+      onAccountErased?.();
+    } catch (e2) {
+      setErr(e2 instanceof Error ? e2.message : 'No se pudo eliminar la cuenta');
     } finally {
       setBusy(false);
     }
@@ -534,6 +572,87 @@ export const AccountSecurityAndSupportModal: React.FC<Props> = ({
                   </button>
                 </div>
               </form>
+
+              {/* Danger Zone: Self-Service Account Erasure (Art. 17 RGPD) */}
+              {!user.is_platform_admin && (
+                <div className="p-4 rounded-xl bg-red-950/15 border border-red-500/25 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-semibold text-red-300 flex items-center gap-2">
+                        <AlertTriangle className="w-4 h-4 text-red-400" />
+                        Zona de peligro · Eliminar mi cuenta
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                        Derecho de Supresión / Olvido (Art. 17 RGPD): borra definitivamente tu cuenta, credenciales y anonimiza tus registros.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowDeleteBox((v) => !v)}
+                      className="btn-tactile px-3 py-1.5 rounded-xl bg-red-500/12 hover:bg-red-500/20 border border-red-500/30 text-red-300 text-xs font-semibold"
+                    >
+                      {showDeleteBox ? 'Cancelar' : 'Eliminar cuenta'}
+                    </button>
+                  </div>
+
+                  {showDeleteBox && (
+                    <form onSubmit={handleDeleteMyAccount} className="pt-2 border-t border-red-500/20 space-y-3 text-xs animate-reveal-fade">
+                      <div className="grid sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-slate-300 mb-1">Contraseña actual *</label>
+                          <input
+                            required
+                            type="password"
+                            autoComplete="current-password"
+                            value={deletePassword}
+                            onChange={(e) => setDeletePassword(e.target.value)}
+                            placeholder="Tu contraseña actual"
+                            className="field-input w-full px-3 py-2 rounded-xl"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-slate-300 mb-1">
+                            Escribe <strong className="font-mono text-red-300">ELIMINAR</strong> para confirmar *
+                          </label>
+                          <input
+                            required
+                            value={deleteConfirmText}
+                            onChange={(e) => setDeleteConfirmText(e.target.value)}
+                            placeholder="ELIMINAR"
+                            className="field-input w-full px-3 py-2 rounded-xl font-mono uppercase"
+                          />
+                        </div>
+                      </div>
+
+                      {user.role === 'owner' && (
+                        <label className="flex items-start gap-2 text-[11.5px] text-red-200/90 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={deleteOrgToo}
+                            onChange={(e) => setDeleteOrgToo(e.target.checked)}
+                            className="mt-0.5 rounded accent-red-500"
+                          />
+                          <span>
+                            Eliminar también toda la empresa (<strong>{tenant?.name || user.organization}</strong>), sus auditorías y miembros.
+                            <span className="text-slate-400"> (Si eres el único miembro, la empresa se eliminará automáticamente).</span>
+                          </span>
+                        </label>
+                      )}
+
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={busy || deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR' || !deletePassword}
+                          className="btn-tactile inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-45 text-white text-xs font-bold"
+                        >
+                          {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                          Confirmar borrado definitivo
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

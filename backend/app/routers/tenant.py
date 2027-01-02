@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import AuditControl, AuditProject, Evidence, SAAS_PLANS, Tenant, User
+from app.models import AuditControl, AuditLog, AuditProject, Evidence, PrivacyConsent, SAAS_PLANS, Tenant, User, UserAIConfig
 from app.schemas import (
     TenantMemberCreate,
     TenantMemberUpdate,
@@ -210,6 +212,54 @@ def add_tenant_member(
     return UserOut.model_validate(member)
 
 
+@router.delete("/members/{member_id}", status_code=status.HTTP_200_OK)
+def delete_tenant_member(
+    member_id: str,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Permanently delete a team member from the company workspace (Owner / Admin)."""
+    require_tenant_admin(current_user)
+    member = db.get(User, member_id)
+    if not member or member.tenant_id != current_user.tenant_id:
+        raise HTTPException(status_code=404, detail="Miembro no encontrado en tu organización.")
+    if member.id == current_user.id:
+        raise HTTPException(
+            status_code=400,
+            detail="Para borrar tu propia cuenta usa la opción «Eliminar mi cuenta» en Mi Perfil.",
+        )
+    if member.role == "owner":
+        raise HTTPException(status_code=403, detail="No se puede eliminar al responsable propietario de la empresa.")
+    if member.is_platform_admin:
+        raise HTTPException(status_code=403, detail="No se puede eliminar una cuenta de Operador de plataforma.")
+
+    anon_hash = hashlib.sha256(member.email.encode("utf-8")).hexdigest()[:12]
+    anon_email = f"anon_{anon_hash}@redacted.local"
+    deleted_email = member.email
+
+    db.execute(
+        update(AuditLog)
+        .where(AuditLog.user_id == member.id)
+        .values(user_id=None, user_email=anon_email, ip_address="0.0.0.0")
+    )
+    db.execute(delete(PrivacyConsent).where(PrivacyConsent.user_id == member.id))
+    db.execute(delete(UserAIConfig).where(UserAIConfig.user_id == member.id))
+
+    db.delete(member)
+    record_audit_log(
+        db,
+        action="tenant.member_deleted",
+        resource_type="user",
+        resource_id=anon_hash,
+        details=f"Miembro {deleted_email} eliminado definitivamente del equipo y logs anonimizados.",
+        user=current_user,
+        ip_address=get_client_ip(request),
+    )
+    db.commit()
+    return {"deleted": True, "message": f"Cuenta de {deleted_email} eliminada correctamente."}
+
+
 @router.patch("/members/{member_id}", response_model=UserOut)
 def update_tenant_member(
     member_id: str,
@@ -267,3 +317,51 @@ def update_tenant_member(
     db.commit()
     db.refresh(member)
     return UserOut.model_validate(member)
+
+
+@router.delete("/members/{member_id}", status_code=status.HTTP_200_OK)
+def delete_tenant_member(
+    member_id: str,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Permanently delete a team member from the company workspace (Owner / Admin)."""
+    require_tenant_admin(current_user)
+    member = db.get(User, member_id)
+    if not member or member.tenant_id != current_user.tenant_id:
+        raise HTTPException(status_code=404, detail="Miembro no encontrado en tu organización.")
+    if member.id == current_user.id:
+        raise HTTPException(
+            status_code=400,
+            detail="Para borrar tu propia cuenta usa la opción «Eliminar mi cuenta» en Mi Perfil.",
+        )
+    if member.role == "owner":
+        raise HTTPException(status_code=403, detail="No se puede eliminar al responsable propietario de la empresa.")
+    if member.is_platform_admin:
+        raise HTTPException(status_code=403, detail="No se puede eliminar una cuenta de Operador de plataforma.")
+
+    anon_hash = hashlib.sha256(member.email.encode("utf-8")).hexdigest()[:12]
+    anon_email = f"anon_{anon_hash}@redacted.local"
+    deleted_email = member.email
+
+    db.execute(
+        update(AuditLog)
+        .where(AuditLog.user_id == member.id)
+        .values(user_id=None, user_email=anon_email, ip_address="0.0.0.0")
+    )
+    db.execute(delete(PrivacyConsent).where(PrivacyConsent.user_id == member.id))
+    db.execute(delete(UserAIConfig).where(UserAIConfig.user_id == member.id))
+
+    db.delete(member)
+    record_audit_log(
+        db,
+        action="tenant.member_deleted",
+        resource_type="user",
+        resource_id=anon_hash,
+        details=f"Miembro {deleted_email} eliminado definitivamente del equipo y logs anonimizados.",
+        user=current_user,
+        ip_address=get_client_ip(request),
+    )
+    db.commit()
+    return {"deleted": True, "message": f"Cuenta de {deleted_email} eliminada correctamente."}

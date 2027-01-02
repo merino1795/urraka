@@ -22,6 +22,7 @@ from app.models import (
     TenantStorageConfig,
     User,
 )
+from app.routers.privacy import purge_tenant_data
 from app.security import get_client_ip, get_current_user, record_audit_log, require_platform_admin
 
 router = APIRouter(prefix="/api/v1/platform-admin", tags=["SuperAdmin Plataforma Urraka (Zero-Access)"])
@@ -213,4 +214,55 @@ def update_client_subscription(
         "subscription_status": tenant.subscription_status,
         "is_active": tenant.is_active,
         "message": f"Suscripción de '{tenant.name}' actualizada correctamente.",
+    }
+
+
+@router.delete("/tenants/{tenant_id}")
+def delete_client_tenant(
+    tenant_id: str,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Platform operator control: permanently delete a client organization and all its accounts/data."""
+    require_platform_admin(current_user)
+    tenant = db.get(Tenant, tenant_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Organización cliente no encontrada.")
+    if tenant.id == current_user.tenant_id:
+        raise HTTPException(
+            status_code=400,
+            detail="No puedes eliminar la organización a la que pertenece tu propia cuenta de Operador.",
+        )
+
+    has_platform_admin = db.scalar(
+        select(func.count())
+        .select_from(User)
+        .where(User.tenant_id == tenant.id, User.is_platform_admin.is_(True))
+    ) or 0
+    if has_platform_admin > 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Esta organización contiene una cuenta de Operador SuperAdmin y no puede borrarse desde aquí.",
+        )
+
+    org_name = tenant.name
+    org_slug = tenant.slug
+    users_deleted = purge_tenant_data(db, tenant)
+
+    record_audit_log(
+        db,
+        action="platform_admin.tenant_deleted",
+        resource_type="tenant",
+        resource_id=tenant_id,
+        details=f"Operador Urraka eliminó definitivamente la organización '{org_name}' ({org_slug}, {users_deleted} usuario(s)).",
+        user=current_user,
+        ip_address=get_client_ip(request),
+    )
+    db.commit()
+    return {
+        "deleted": True,
+        "tenant_id": tenant_id,
+        "users_deleted": users_deleted,
+        "message": f"Organización «{org_name}» y sus {users_deleted} cuenta(s) eliminadas permanentemente.",
     }

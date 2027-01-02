@@ -5,12 +5,28 @@ from __future__ import annotations
 import hashlib
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select, update
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
+from pydantic import BaseModel
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import AuditLog, PrivacyConsent, Tenant, User, UserAIConfig
+from app.models import (
+    AuditLog,
+    AuditProject,
+    BillingInvoice,
+    DocumentAnalysis,
+    EmailSecurityAlert,
+    IssuedLicense,
+    OsintReport,
+    PrivacyConsent,
+    SupportTicket,
+    Tenant,
+    TenantStorageConfig,
+    User,
+    UserAIConfig,
+    Vulnerability,
+)
 from app.routers.ai_config import get_or_create_ai_config
 from app.routers.storage_config import get_or_create_storage_config
 from app.schemas import (
@@ -26,7 +42,54 @@ from app.security import (
     get_current_user,
     record_audit_log,
     require_privacy_officer,
+    verify_password,
 )
+
+
+class AccountDeleteConfirm(BaseModel):
+    password: str = ""
+    delete_organization: bool = False
+
+
+def purge_tenant_data(db: Session, tenant: Tenant) -> int:
+    """Cleanly delete a tenant and all dependent rows across SQLite & PostgreSQL, anonymizing audit logs."""
+    tenant_id = tenant.id
+    user_ids = list(db.scalars(select(User.id).where(User.tenant_id == tenant_id)).all())
+
+    db.execute(
+        update(AuditLog)
+        .where(AuditLog.tenant_id == tenant_id)
+        .values(user_id=None, user_email="anon_tenant@redacted.local", ip_address="0.0.0.0")
+    )
+
+    if user_ids:
+        db.execute(delete(PrivacyConsent).where(PrivacyConsent.user_id.in_(user_ids)))
+        db.execute(delete(UserAIConfig).where(UserAIConfig.user_id.in_(user_ids)))
+
+    for model in (
+        EmailSecurityAlert,
+        SupportTicket,
+        BillingInvoice,
+        OsintReport,
+        Vulnerability,
+        DocumentAnalysis,
+        TenantStorageConfig,
+    ):
+        db.execute(delete(model).where(model.tenant_id == tenant_id))
+
+    db.execute(delete(IssuedLicense).where(IssuedLicense.issued_by_tenant_id == tenant_id))
+
+    # Delete audits through ORM so AuditControl -> Evidence -> EvidenceBlob cascades run on SQLite too
+    for audit in db.scalars(select(AuditProject).where(AuditProject.tenant_id == tenant_id)).all():
+        db.delete(audit)
+    db.flush()
+
+    for u in db.scalars(select(User).where(User.tenant_id == tenant_id)).all():
+        db.delete(u)
+    db.flush()
+
+    db.delete(tenant)
+    return len(user_ids)
 
 router = APIRouter(prefix="/api/v1/privacy", tags=["Protección de Datos y Derechos RGPD"])
 
@@ -216,14 +279,42 @@ def export_my_personal_data(
 @router.delete("/delete-my-account", status_code=status.HTTP_200_OK)
 def delete_my_account_erasure(
     request: Request,
+    payload: AccountDeleteConfirm | None = Body(default=None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """RGPD Art. 17 — Right to Erasure ('Derecho al Olvido') with cryptographic log anonymization."""
+    """RGPD Art. 17 — Right to Erasure ('Derecho al Olvido') with optional password verification & org cleanup."""
+    if payload and payload.password:
+        if not verify_password(payload.password, current_user.password_hash):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Contraseña actual incorrecta. Confirma tu contraseña para eliminar la cuenta.",
+            )
+
+    if current_user.is_platform_admin:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Las cuentas de Operador SuperAdmin deben retirarse primero de PLATFORM_ADMIN_EMAILS.",
+        )
+
     anon_hash = hashlib.sha256(current_user.email.encode("utf-8")).hexdigest()[:12]
     anon_email = f"anon_{anon_hash}@redacted.local"
     tenant_id = current_user.tenant_id
     user_id = current_user.id
+
+    other_users_count = (
+        db.scalar(
+            select(func.count())
+            .select_from(User)
+            .where(User.tenant_id == tenant_id, User.id != user_id)
+        )
+        or 0
+    )
+
+    should_purge_org = bool(
+        (current_user.role == "owner" and payload and payload.delete_organization)
+        or other_users_count == 0
+    )
 
     # Anonymize immutable security audit trail (keeps forensic integrity without personal PII!)
     db.execute(
@@ -232,7 +323,40 @@ def delete_my_account_erasure(
         .values(user_id=None, user_email=anon_email, ip_address="0.0.0.0")
     )
 
-    # Record anonymized erasure event
+    if should_purge_org:
+        tenant = db.get(Tenant, tenant_id)
+        if tenant:
+            purge_tenant_data(db, tenant)
+        record_audit_log(
+            db,
+            action="privacy.account_and_org_erased",
+            resource_type="tenant",
+            resource_id=anon_hash,
+            details="Ejercicio de Derecho de Supresión (Art. 17 RGPD): cuenta y organización eliminadas y logs anonimizados.",
+            tenant_id="",
+            ip_address="0.0.0.0",
+        )
+        db.commit()
+        return {
+            "erased": True,
+            "organization_erased": True,
+            "anonymized_audit_token": anon_email,
+            "message": "Cuenta y organización eliminadas permanentemente; registros anonimizados conforme al Art. 17 RGPD.",
+        }
+
+    # If the leaving user was the owner while teammates remain, promote next senior member to owner
+    if current_user.role == "owner":
+        successor = db.scalar(
+            select(User)
+            .where(User.tenant_id == tenant_id, User.id != user_id, User.is_active.is_(True))
+            .order_by(User.created_at.asc())
+        )
+        if successor:
+            successor.role = "owner"
+
+    db.execute(delete(PrivacyConsent).where(PrivacyConsent.user_id == user_id))
+    db.execute(delete(UserAIConfig).where(UserAIConfig.user_id == user_id))
+
     record_audit_log(
         db,
         action="privacy.account_erased",
@@ -248,6 +372,7 @@ def delete_my_account_erasure(
 
     return {
         "erased": True,
+        "organization_erased": False,
         "anonymized_audit_token": anon_email,
         "message": "Cuenta eliminada, credenciales destruidas y registros anonimizados conforme al Art. 17 RGPD.",
     }

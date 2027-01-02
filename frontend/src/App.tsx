@@ -1760,7 +1760,9 @@ export function App() {
                 )}
 
                 {/* TAB 5: PLATFORM ADMIN */}
-                {displayedTab === 'platform_admin' && user.is_platform_admin && <PlatformAdminTab />}
+                {displayedTab === 'platform_admin' && user.is_platform_admin && (
+                  <PlatformAdminTab currentTenantId={user.tenant_id} />
+                )}
                 </div>
               </>
             )}
@@ -1928,6 +1930,7 @@ export function App() {
         onClose={() => setAccountModalOpen(false)}
         onUserUpdated={setUser}
         onTenantUpdated={setTenant}
+        onAccountErased={handleLogout}
         onDemoCodeReceived={setDemoVerifyCode}
       />
     </div>

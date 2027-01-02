@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Activity,
+  AlertTriangle,
   Building2,
   CheckCircle2,
   ChevronDown,
@@ -15,10 +17,12 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
+  Trash2,
+  X,
 } from 'lucide-react';
 import { api } from '../api';
 import { LicensingPanel } from './LicensingPanel';
-import type { PlatformAdminOverview, SaaSPlan, SupportTicket } from '../types';
+import type { PlatformAdminOverview, PlatformTenantMetrics, SaaSPlan, SupportTicket } from '../types';
 
 const SUB_BADGE: Record<string, string> = {
   active: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
@@ -48,12 +52,19 @@ const CATEGORY_LABELS: Record<string, string> = {
   privacidad_rgpd: 'Privacidad / RGPD',
 };
 
-export const PlatformAdminTab: React.FC = () => {
+interface PlatformAdminTabProps {
+  currentTenantId?: string;
+}
+
+export const PlatformAdminTab: React.FC<PlatformAdminTabProps> = ({ currentTenantId }) => {
   const [data, setData] = useState<PlatformAdminOverview | null>(null);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingTickets, setLoadingTickets] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [deletingTenant, setDeletingTenant] = useState<PlatformTenantMetrics | null>(null);
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [ticketFilter, setTicketFilter] = useState<'all' | 'open' | 'in_progress' | 'resolved'>('all');
   const [expandedTicketId, setExpandedTicketId] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -111,6 +122,29 @@ export const PlatformAdminTab: React.FC = () => {
       setError(err instanceof Error ? err.message : 'Error actualizando suscripción');
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const handleConfirmDeleteTenant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deletingTenant) return;
+    if (deleteConfirmInput.trim().toUpperCase() !== 'ELIMINAR') {
+      setError('Escribe ELIMINAR para confirmar el borrado permanente de la organización.');
+      return;
+    }
+    setDeleteBusy(true);
+    setError('');
+    setMsg('');
+    try {
+      const res = await api.adminDeleteTenant(deletingTenant.tenant_id);
+      setMsg(res.message);
+      setDeletingTenant(null);
+      setDeleteConfirmInput('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo eliminar la organización.');
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -601,12 +635,27 @@ export const PlatformAdminTab: React.FC = () => {
                             onClick={() => handleUpdateTenant(t.tenant_id, { is_active: !t.is_active })}
                             className={`btn-tactile px-2.5 py-1 rounded-lg border text-[11px] font-medium ${
                               t.is_active
-                                ? 'bg-red-500/10 hover:bg-red-500/20 border-red-500/25 text-red-300'
+                                ? 'bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/25 text-amber-200'
                                 : 'bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/25 text-emerald-300'
                             }`}
                           >
                             {t.is_active ? 'Suspender' : 'Reactivar'}
                           </button>
+                          {t.tenant_id !== currentTenantId && (
+                            <button
+                              type="button"
+                              disabled={updatingId === t.tenant_id}
+                              onClick={() => {
+                                setDeletingTenant(t);
+                                setDeleteConfirmInput('');
+                              }}
+                              title="Eliminar permanentemente esta organización y todas sus cuentas"
+                              className="btn-tactile inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-300 text-[11px] font-medium"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              Eliminar
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -619,6 +668,80 @@ export const PlatformAdminTab: React.FC = () => {
       )}
 
       <LicensingPanel isAdmin={true} />
+
+      {/* CONFIRM DELETE CLIENT ORGANIZATION MODAL */}
+      {deletingTenant &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-reveal-fade"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !deleteBusy) setDeletingTenant(null);
+            }}
+          >
+            <form
+              onSubmit={handleConfirmDeleteTenant}
+              className="panel-elevated rounded-2xl max-w-md w-full overflow-hidden animate-modal-in urraka-workspace-scope"
+            >
+              <div className="px-6 py-4 border-b border-line-subtle flex items-center justify-between">
+                <h3 className="font-display text-base font-bold text-red-300 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-red-400" />
+                  Eliminar organización cliente
+                </h3>
+                <button
+                  type="button"
+                  disabled={deleteBusy}
+                  onClick={() => setDeletingTenant(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-surface-3 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-4 text-xs">
+                <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-200 leading-relaxed">
+                  Vas a eliminar permanentemente <strong>{deletingTenant.organization_name}</strong> ({deletingTenant.slug}),
+                  incluyendo sus <strong>{deletingTenant.resources.members_used} usuario(s)</strong>,{' '}
+                  <strong>{deletingTenant.resources.audits_used} auditoría(s)</strong> y{' '}
+                  <strong>{deletingTenant.resources.evidences_count} evidencia(s)</strong>. Esta acción es irreversible.
+                </div>
+
+                <div>
+                  <label className="block text-slate-300 mb-1.5">
+                    Escribe <strong className="font-mono text-red-300">ELIMINAR</strong> para confirmar:
+                  </label>
+                  <input
+                    required
+                    autoFocus
+                    value={deleteConfirmInput}
+                    onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                    placeholder="ELIMINAR"
+                    className="field-input w-full px-3 py-2 rounded-xl font-mono uppercase"
+                  />
+                </div>
+              </div>
+
+              <div className="px-6 py-4 border-t border-line-subtle bg-canvas/60 flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={deleteBusy}
+                  onClick={() => setDeletingTenant(null)}
+                  className="btn-secondary px-4 py-2 rounded-xl text-xs font-medium"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={deleteBusy || deleteConfirmInput.trim().toUpperCase() !== 'ELIMINAR'}
+                  className="btn-tactile inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-45 text-white text-xs font-bold"
+                >
+                  {deleteBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                  Eliminar definitivamente
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

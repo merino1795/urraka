@@ -218,6 +218,25 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
     setError('');
   };
 
+  const handleDeleteMember = async (m: User) => {
+    const ok = window.confirm(
+      `¿Eliminar definitivamente la cuenta de ${m.full_name} (${m.email}) de tu organización?\n\n` +
+        'Esta acción no se puede deshacer y sus registros quedarán anonimizados.'
+    );
+    if (!ok) return;
+    setError('');
+    setMsg('');
+    try {
+      const res = await api.deleteMember(m.id);
+      setMsg(res.message);
+      const updatedTenant = await api.getTenant();
+      onTenantUpdated(updatedTenant);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo eliminar el miembro.');
+    }
+  };
+
   const handleSaveMemberEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingMember) return;
@@ -802,6 +821,16 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
                       >
                         <Pencil className="w-3 h-3 text-accent" />
                         Editar
+                      </button>
+                    )}
+                    {isCompanyManager && m.role !== 'owner' && m.id !== user.id && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMember(m)}
+                        title="Eliminar esta cuenta de la organización"
+                        className="btn-tactile inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-300 text-[11px]"
+                      >
+                        <Trash2 className="w-3 h-3" />
                       </button>
                     )}
                   </div>

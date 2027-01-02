@@ -241,6 +241,8 @@ export const api = {
     body: { full_name?: string; role?: MemberRole; is_active?: boolean; new_password?: string }
   ) =>
     jsonRequest<User>(`/api/v1/tenant/members/${memberId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteMember: (memberId: string) =>
+    jsonRequest<{ deleted: boolean; message: string }>(`/api/v1/tenant/members/${memberId}`, { method: 'DELETE' }),
 
   // Frameworks & Audits
   listFrameworks: () => jsonRequest<Framework[]>('/api/v1/frameworks'),
@@ -545,7 +547,11 @@ export const api = {
       body: JSON.stringify({ retention_days }),
     }),
   exportMyData: () => jsonRequest<Record<string, unknown>>('/api/v1/privacy/export-my-data'),
-  deleteMyAccount: () => jsonRequest<{ erased: boolean; message: string }>('/api/v1/privacy/delete-my-account', { method: 'DELETE' }),
+  deleteMyAccount: (body?: { password?: string; delete_organization?: boolean }) =>
+    jsonRequest<{ erased: boolean; organization_erased?: boolean; message: string }>('/api/v1/privacy/delete-my-account', {
+      method: 'DELETE',
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    }),
 
   // Self-Hosted Ed25519 Licensing & Subscription Control
   getLicenseStatus: (checkRemote = false) =>
@@ -805,6 +811,11 @@ export const api = {
     jsonRequest<{ tenant_id: string; plan: string; subscription_status: string; is_active: boolean; message: string }>(
       `/api/v1/platform-admin/tenants/${tenantId}/subscription`,
       { method: 'PATCH', body: JSON.stringify(body) }
+    ),
+  adminDeleteTenant: (tenantId: string) =>
+    jsonRequest<{ deleted: boolean; tenant_id: string; users_deleted: number; message: string }>(
+      `/api/v1/platform-admin/tenants/${tenantId}`,
+      { method: 'DELETE' }
     ),
 
   async scanLocalSecretHygiene(agentUrl: string, scanDir: string, token = ''): Promise<LocalSecretScanResult> {
