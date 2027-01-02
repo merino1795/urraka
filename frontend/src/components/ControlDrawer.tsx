@@ -62,6 +62,7 @@ export const ControlDrawer: React.FC<Props> = ({
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadNotes, setUploadNotes] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const [error, setError] = useState('');
 
   const [previews, setPreviews] = useState<Record<string, string>>({});
@@ -75,6 +76,7 @@ export const ControlDrawer: React.FC<Props> = ({
     setFindings(control.findings);
     setRecommendations(control.recommendations);
     setAiProviderMsg('');
+    setUploadError('');
     setError('');
   }, [control]);
 
@@ -147,6 +149,7 @@ export const ControlDrawer: React.FC<Props> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
+    setUploadError('');
     setError('');
     try {
       const mode = storageConfig?.mode || 'saas_cloud';
@@ -190,11 +193,11 @@ export const ControlDrawer: React.FC<Props> = ({
       }
       setUploadTitle('');
       setUploadNotes('');
-      e.target.value = '';
       await onUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error subiendo evidencia');
+      setUploadError(err instanceof Error ? err.message : 'Archivo rechazado o error subiendo evidencia.');
     } finally {
+      e.target.value = '';
       setUploading(false);
     }
   };
@@ -436,6 +439,20 @@ export const ControlDrawer: React.FC<Props> = ({
             {storageConfig?.mode || 'saas_cloud'} · SHA-256
           </span>
         </div>
+
+        {uploadError && (
+          <div className="p-3 rounded-xl bg-red-500/12 border border-red-500/35 border-l-2 border-l-red-400 text-red-200 text-xs flex items-start justify-between gap-2 animate-reveal-fade">
+            <span className="leading-relaxed">{uploadError}</span>
+            <button
+              type="button"
+              onClick={() => setUploadError('')}
+              className="p-0.5 text-red-300/80 hover:text-white shrink-0"
+              aria-label="Cerrar aviso"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         {!readOnly && (
           <div className="p-3 rounded-xl bg-canvas border border-dashed border-line space-y-2">

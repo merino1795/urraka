@@ -62,11 +62,13 @@ export const ConfigAuditorPanel: React.FC<Props> = ({ storageConfig }) => {
   const [includeSysPaths, setIncludeSysPaths] = useState(true);
   const [bundleBusy, setBundleBusy] = useState(false);
   const [bundleResult, setBundleResult] = useState<ConfigBundleAuditResult | null>(null);
+  const [localScanError, setLocalScanError] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
   const handleAutoScanLocalAgent = async () => {
     setBundleBusy(true);
+    setLocalScanError('');
     setError('');
     setMsg('');
     try {
@@ -87,7 +89,15 @@ export const ConfigAuditorPanel: React.FC<Props> = ({ storageConfig }) => {
           `(${snap.secrets_scrubbed_locally} secreto(s) censurados en tu propio PC antes de enviarse).`
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo ejecutar el escaneo automático en el Agente Local.');
+      const raw = err instanceof Error ? err.message : '';
+      if (/failed to fetch|networkerror|load failed/i.test(raw) || !raw) {
+        setLocalScanError(
+          `No se detectó el Agente Local en «${agentUrl}». Arranca primero el agente en tu equipo ` +
+            `(cd local-agent; uvicorn agent:app --port 8787) o usa la Opción 2 (Script de 1 comando) sin instalar nada.`
+        );
+      } else {
+        setLocalScanError(raw);
+      }
     } finally {
       setBundleBusy(false);
     }
@@ -259,6 +269,12 @@ export const ConfigAuditorPanel: React.FC<Props> = ({ storageConfig }) => {
             En Linux, revisar también rutas estándar (/etc/ssh, /etc/nginx, /etc/apache2, /etc/redis)
           </label>
 
+          {localScanError && (
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 border-l-2 border-l-amber-400 text-amber-200 text-[11.5px] leading-relaxed animate-reveal-fade">
+              {localScanError}
+            </div>
+          )}
+
           <button
             type="button"
             disabled={bundleBusy}
@@ -302,9 +318,10 @@ export const ConfigAuditorPanel: React.FC<Props> = ({ storageConfig }) => {
             </button>
           </div>
 
-          <div className="p-3 rounded-xl bg-canvas border border-line-subtle font-mono text-[11px] text-slate-300 space-y-1">
+          <div className="p-3 rounded-xl bg-canvas border border-line-subtle font-mono text-[11px] text-slate-300 space-y-1.5 break-all">
             <div># Linux: bash urraka_config_collector.sh /ruta/proyecto</div>
-            <div># Windows: .\urraka_config_collector.ps1 -ScanDir "C:\ruta"</div>
+            <div># Windows (evita bloqueo ExecutionPolicy):</div>
+            <div className="text-accent">powershell -ExecutionPolicy Bypass -File .\urraka_config_collector.ps1 -ScanDir "C:\ruta"</div>
           </div>
 
           <label className="btn-accent w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-xs cursor-pointer">

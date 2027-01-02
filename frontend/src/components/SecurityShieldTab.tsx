@@ -210,14 +210,29 @@ export const SecurityShieldTab: React.FC<Props> = ({ auditId, storageConfig, rea
     }
   };
 
+  const [localErr, setLocalErr] = useState('');
+
+  const formatLocalAgentError = (e2: unknown, fallback: string) => {
+    const raw = e2 instanceof Error ? e2.message : fallback;
+    if (/failed to fetch|networkerror|load failed/i.test(raw) || agentUrl.includes('/v1')) {
+      return (
+        `No se pudo contactar con el Agente Local en «${agentUrl}». ` +
+        `Asegúrate de tenerlo iniciado en tu PC (cd local-agent; uvicorn agent:app --port 8787) ` +
+        `y de usar su URL (por defecto http://127.0.0.1:8787, NO la URL de LM Studio).`
+      );
+    }
+    return raw;
+  };
+
   const handleLocalHostCheck = async () => {
     setLocalBusy(true);
+    setLocalErr('');
     setErr('');
     try {
       const posture = await api.getLocalHostPosture(agentUrl);
       setHostPosture(posture);
     } catch (e2) {
-      setErr(e2 instanceof Error ? e2.message : 'Error consultando Agente Local');
+      setLocalErr(formatLocalAgentError(e2, 'Error consultando Agente Local'));
     } finally {
       setLocalBusy(false);
     }
@@ -225,12 +240,13 @@ export const SecurityShieldTab: React.FC<Props> = ({ auditId, storageConfig, rea
 
   const handleLocalSecretCheck = async () => {
     setLocalBusy(true);
+    setLocalErr('');
     setErr('');
     try {
       const res = await api.scanLocalSecretHygiene(agentUrl, secretScanDir);
       setSecretResult(res);
     } catch (e2) {
-      setErr(e2 instanceof Error ? e2.message : 'Error en auditoría local de secretos');
+      setLocalErr(formatLocalAgentError(e2, 'Error en auditoría local de secretos'));
     } finally {
       setLocalBusy(false);
     }
@@ -583,12 +599,23 @@ export const SecurityShieldTab: React.FC<Props> = ({ auditId, storageConfig, rea
                 </p>
               </div>
 
-              <input
-                value={agentUrl}
-                onChange={(e) => setAgentUrl(e.target.value)}
-                placeholder="http://127.0.0.1:8787"
-                className="field-input w-full px-3 py-2 rounded-xl text-xs font-mono"
-              />
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">
+                  URL del Agente Local Urraka <span className="text-slate-500">(puerto 8787 · distinto de LM Studio)</span>
+                </label>
+                <input
+                  value={agentUrl}
+                  onChange={(e) => setAgentUrl(e.target.value)}
+                  placeholder="http://127.0.0.1:8787"
+                  className="field-input w-full px-3 py-2 rounded-xl text-xs font-mono"
+                />
+              </div>
+
+              {localErr && (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 border-l-2 border-l-amber-400 text-amber-200 text-[11.5px] leading-relaxed animate-reveal-fade">
+                  {localErr}
+                </div>
+              )}
 
               <button
                 type="button"
