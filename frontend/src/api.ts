@@ -639,7 +639,7 @@ export const api = {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = platform === 'windows' ? 'urraka_config_collector.ps1' : 'urraka_config_collector.sh';
+    a.download = platform === 'windows' ? 'urraka_config_collector.bat' : 'urraka_config_collector.sh';
     document.body.appendChild(a);
     a.click();
     a.remove();

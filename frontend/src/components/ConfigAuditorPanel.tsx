@@ -314,14 +314,13 @@ export const ConfigAuditorPanel: React.FC<Props> = ({ storageConfig }) => {
               className="btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-accent"
             >
               <Download className="w-3.5 h-3.5" />
-              Script Windows (.ps1)
+              Script Windows (.bat · doble clic)
             </button>
           </div>
 
           <div className="p-3 rounded-xl bg-canvas border border-line-subtle font-mono text-[11px] text-slate-300 space-y-1.5 break-all">
             <div># Linux: bash urraka_config_collector.sh /ruta/proyecto</div>
-            <div># Windows (evita bloqueo ExecutionPolicy):</div>
-            <div className="text-accent">powershell -ExecutionPolicy Bypass -File .\urraka_config_collector.ps1 -ScanDir "C:\ruta"</div>
+            <div className="text-accent"># Windows: doble clic en urraka_config_collector.bat (sin cambiar permisos)</div>
           </div>
 
           <label className="btn-accent w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-xs cursor-pointer">

@@ -547,20 +547,50 @@ def audit_config_bundle(
 
 
 def build_collector_script(platform_name: str) -> tuple[str, str]:
-    """Generate a transparent, read-only 1-command collector script (Linux Bash or Windows PowerShell)."""
+    """Generate a transparent, read-only 1-click collector script (Linux Bash or Windows .bat double-click)."""
     if platform_name == "windows":
-        script = r"""# ==============================================================================
-# Urraka - Recolector Seguro de Configuraciones de Servidor (Windows PowerShell)
-# 100% SOLO LECTURA · Censura automaticamente contraseñas/claves antes de guardar
-# Uso: .\urraka_config_collector.ps1 -ScanDir "C:\ruta\a\tu\proyecto"
-# ==============================================================================
-param(
-    [string]$ScanDir = ".",
-    [string]$OutputFile = "urraka_server_snapshot.json"
-)
+        script = r"""@echo off
+chcp 65001 >nul
+setlocal
+title Urraka - Recolector Seguro de Configuraciones (Solo Lectura)
 
+set "URRAKA_SCAN_DIR=%~1"
+set "URRAKA_INTERACTIVE=0"
+if "%URRAKA_SCAN_DIR%"=="" (
+  set "URRAKA_INTERACTIVE=1"
+  echo.
+  echo ======================================================================
+  echo   Urraka - Recolector Seguro de Configuraciones ^(100%% Solo Lectura^)
+  echo   Censura automaticamente contraseñas y claves en tu propio equipo.
+  echo ======================================================================
+  echo.
+  set /p "URRAKA_SCAN_DIR=Carpeta a revisar [pulsa Enter para la carpeta actual]: "
+)
+if "%URRAKA_SCAN_DIR%"=="" set "URRAKA_SCAN_DIR=%CD%"
+set "URRAKA_OUT_FILE=%~dp0urraka_server_snapshot.json"
+
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$raw = [System.IO.File]::ReadAllText('%~f0', [System.Text.Encoding]::UTF8); $marker = '#__URRAKA_' + 'PS_START__'; $idx = $raw.LastIndexOf($marker); Invoke-Expression $raw.Substring($idx)"
+
+if "%URRAKA_INTERACTIVE%"=="1" (
+  echo.
+  pause
+)
+exit /b %ERRORLEVEL%
+
+#__URRAKA_PS_START__
 $ErrorActionPreference = "SilentlyContinue"
-$targetDir = (Resolve-Path $ScanDir).Path
+$scanArg = $env:URRAKA_SCAN_DIR
+$outputFile = $env:URRAKA_OUT_FILE
+if (-not $scanArg) { $scanArg = "." }
+if (-not $outputFile) { $outputFile = "urraka_server_snapshot.json" }
+
+$resolved = Resolve-Path -LiteralPath $scanArg -ErrorAction SilentlyContinue
+if (-not $resolved) {
+    Write-Host "ERROR: No se encontro la carpeta '$scanArg'." -ForegroundColor Red
+    exit 1
+}
+$targetDir = $resolved.Path
+
 $knownNames = @("sshd_config","nginx.conf","apache2.conf","httpd.conf",".htaccess","dockerfile","postgresql.conf","pg_hba.conf","my.cnf","redis.conf","settings.py","application.yml","application.yaml")
 $skipPattern = "\\(\.git|node_modules|\.venv|venv|__pycache__|dist|build)\\"
 $secretRegex = '(?i)^(\s*[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET_KEY|API_KEY|JWT_SECRET|DB_PASS|ACCESS_KEY|TOKEN)\s*[:=]\s*["'']?)(?!\s*$|\$\{|<\w+>|change[-_]?me\b|example\b)([^\s#"'' ]{4,})(["'']?)'
@@ -568,7 +598,7 @@ $secretRegex = '(?i)^(\s*[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET_KEY|API_KEY|JWT_SEC
 $collected = @()
 $scrubbed = 0
 
-Get-ChildItem -Path $targetDir -Recurse -File | ForEach-Object {
+Get-ChildItem -LiteralPath $targetDir -Recurse -File | ForEach-Object {
     if ($collected.Count -ge 40) { return }
     if ($_.FullName -match $skipPattern) { return }
     if ($_.Length -eq 0 -or $_.Length -gt 262144) { return }
@@ -576,7 +606,7 @@ Get-ChildItem -Path $targetDir -Recurse -File | ForEach-Object {
     $match = ($knownNames -contains $low) -or $low.StartsWith(".env") -or $low.EndsWith(".env") -or $low.StartsWith("docker-compose") -or $low.EndsWith(".conf") -or $low.EndsWith(".cnf")
     if (-not $match) { return }
 
-    $lines = Get-Content -Path $_.FullName -Encoding UTF8
+    $lines = Get-Content -LiteralPath $_.FullName -Encoding UTF8
     $cleanLines = @()
     foreach ($ln in $lines) {
         if ($ln -match $secretRegex) {
@@ -598,11 +628,14 @@ $snapshot = @{
     files = $collected
 }
 
-$snapshot | ConvertTo-Json -Depth 5 | Out-File -FilePath $OutputFile -Encoding UTF8
-Write-Host "OK: Generado $OutputFile ($($collected.Count) archivos revisados, $scrubbed secretos censurados en origen)."
-Write-Host "Ahora sube $OutputFile en Urraka -> 4. Correos, Red y Servidores -> 3. Configuraciones de Servidor."
+$json = $snapshot | ConvertTo-Json -Depth 5
+[System.IO.File]::WriteAllText($outputFile, $json, [System.Text.UTF8Encoding]::new($false))
+Write-Host ""
+Write-Host "OK: Generado $outputFile" -ForegroundColor Green
+Write-Host "    Archivos analizados: $($collected.Count) | Secretos censurados en origen: $scrubbed"
+Write-Host "Ahora sube ese archivo en Urraka -> Correo, Red y Config -> 3. Configuraciones de Servidor."
 """
-        return "urraka_config_collector.ps1", script
+        return "urraka_config_collector.bat", script.replace("\r\n", "\n").replace("\n", "\r\n")
 
     # Default: Linux / macOS Bash (uses Python3 if available for clean JSON escaping, zero extra packages)
     script = r"""#!/usr/bin/env bash
