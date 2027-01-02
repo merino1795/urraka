@@ -7,6 +7,7 @@ import re
 import time
 from typing import Any
 
+from fastapi import HTTPException
 import httpx
 
 from app.config import get_settings
@@ -21,8 +22,23 @@ LOCAL_AI_WARNING = (
 )
 
 
+def _strip_thinking_tags(text: str) -> str:
+    """Remove <think>...</think> reasoning blocks emitted by Qwen3/DeepSeek local models."""
+    cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE)
+    return cleaned.strip()
+
+
+def _normalize_openai_base(base_url: str, provider: str) -> str:
+    clean = base_url.strip().rstrip("/")
+    if not clean:
+        return ""
+    if provider == "lmstudio" and not clean.endswith(("/v1", "/models", "/chat/completions")):
+        return f"{clean}/v1"
+    return clean
+
+
 def _extract_json_block(text: str) -> dict[str, Any] | None:
-    text = text.strip()
+    text = _strip_thinking_tags(text)
     match = re.search(r"\{.*\}", text, re.DOTALL)
     if not match:
         return None
@@ -59,32 +75,42 @@ def _call_openai_compatible(
     base_url: str,
     api_key: str,
     model: str,
+    provider: str = "openai_compatible",
     timeout: float = 25.0,
 ) -> str | None:
-    clean_base = base_url.rstrip("/")
+    clean_base = _normalize_openai_base(base_url, provider)
     url = clean_base if clean_base.endswith("/chat/completions") else f"{clean_base}/chat/completions"
     headers: dict[str, str] = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
-    payload = {
+    payload: dict[str, Any] = {
         "model": model or "gpt-4o-mini",
         "temperature": 0.3,
         "messages": [
             {
                 "role": "system",
                 "content": (
-                    "Eres un auditor sénior de ciberseguridad experto en ENS, ISO 27001, RGPD y NIS2. "
+                    "Eres un auditor sénior de ciberseguridad experto en el Esquema Nacional de Seguridad (ENS, RD 311/2022), "
+                    "ISO/IEC 27001:2022, RGPD/LOPDGDD y Directiva NIS2. "
                     "Responde siempre en español formal técnico y conciso."
                 ),
             },
             {"role": "user", "content": prompt},
         ],
     }
+    if provider == "lmstudio":
+        # Disable runaway chain-of-thought loops on Qwen3/DeepSeek thinking models in LM Studio
+        payload["reasoning_effort"] = "none"
     try:
         with httpx.Client(timeout=timeout) as client:
             resp = client.post(url, headers=headers, json=payload)
+            if resp.status_code in {400, 422} and "reasoning_effort" in payload:
+                payload.pop("reasoning_effort", None)
+                resp = client.post(url, headers=headers, json=payload)
             resp.raise_for_status()
-            return resp.json()["choices"][0]["message"]["content"]
+            msg = resp.json()["choices"][0]["message"]
+            content = msg.get("content") or ""
+            return _strip_thinking_tags(content) if isinstance(content, str) and content.strip() else None
     except Exception:
         return None
 
@@ -175,7 +201,7 @@ def test_ai_connection(
                 base = (
                     "https://api.openai.com/v1"
                     if provider == "openai"
-                    else endpoint_url.rstrip("/")
+                    else _normalize_openai_base(endpoint_url, provider)
                 )
                 if not base:
                     return {
@@ -279,7 +305,12 @@ def _call_llm_if_configured(
                 return out, f"user:openai:{model or 'gpt-4o-mini'}"
         elif prov in {"openai_compatible", "lmstudio"} and endpoint:
             out = _call_openai_compatible(
-                prompt, base_url=endpoint, api_key=api_key, model=model or "local-model", timeout=35.0
+                prompt,
+                base_url=endpoint,
+                api_key=api_key,
+                model=model or "local-model",
+                provider=prov,
+                timeout=90.0 if prov == "lmstudio" else 45.0,
             )
             if out:
                 return out, f"user:{prov}:{model or 'local-model'}"
