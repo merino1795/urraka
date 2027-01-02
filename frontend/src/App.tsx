@@ -235,6 +235,7 @@ export function App() {
 
   // Sliding sidebar indicator refs & rect
   const desktopNavRef = useRef<HTMLElement | null>(null);
+  const stageAnchorRef = useRef<HTMLDivElement | null>(null);
   const desktopItemRefs = useRef<Partial<Record<ActiveTab, HTMLButtonElement | null>>>({});
   const [pillStyle, setPillStyle] = useState<{ top: number; height: number; ready: boolean }>({
     top: 0,
@@ -1355,14 +1356,25 @@ export function App() {
                 navigateToTab('questionnaire');
                 setOpenQuestionnaireModal(true);
               }}
-              onGoTab={(t) => navigateToTab(t)}
+              onGoTab={(t) => {
+                if (!selectedAudit && (t === 'controls' || t === 'analyzer' || t === 'reports')) {
+                  setNewAuditOpen(true);
+                  return;
+                }
+                navigateToTab(t);
+                // Scroll smoothly to the target section (essential on mobile & when already on that tab)
+                window.setTimeout(() => {
+                  stageAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 140);
+              }}
             />
           )}
 
           {/* Spatial Two-Phase Stage (Page Header + KPIs + Active Module glide together) */}
           <div
+            ref={stageAnchorRef}
             key={displayedTab}
-            className="stage-view space-y-6"
+            className="stage-view space-y-6 scroll-mt-20"
             data-phase={transitionPhase}
             data-dir={transitionDir}
           >

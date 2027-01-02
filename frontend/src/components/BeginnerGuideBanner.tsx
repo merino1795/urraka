@@ -37,6 +37,13 @@ export const BeginnerGuideBanner: React.FC<Props> = ({
   const evidences = audit?.stats?.evidence_count || 0;
   const hasSummary = Boolean(audit?.executive_summary?.trim());
 
+  const handleGoStepTab = (tab: 'questionnaire' | 'controls' | 'analyzer' | 'reports' | 'saas') => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setCollapsed(true);
+    }
+    onGoTab(tab);
+  };
+
   const steps = [
     {
       num: 1,
@@ -68,7 +75,7 @@ export const BeginnerGuideBanner: React.FC<Props> = ({
       done: evidences > 0,
       tip: 'Sube una captura o PDF corporativo; Urraka calcula su huella criptográfica SHA-256.',
       actionLabel: 'Ir a Controles',
-      onClick: () => onGoTab('controls'),
+      onClick: () => handleGoStepTab('controls'),
     },
     {
       num: 5,
@@ -79,7 +86,7 @@ export const BeginnerGuideBanner: React.FC<Props> = ({
           ? `${analysesCount} archivo(s) analizado(s) con detección automática de brechas.`
           : 'Sube un PDF extenso o log técnico para extraer hallazgos con redacción de PII.',
       actionLabel: 'Abrir Analizador',
-      onClick: () => onGoTab('analyzer'),
+      onClick: () => handleGoStepTab('analyzer'),
     },
     {
       num: 6,
@@ -90,7 +97,7 @@ export const BeginnerGuideBanner: React.FC<Props> = ({
           ? 'Resumen ejecutivo o entregable ya disponible para descarga.'
           : 'Genera el resumen ejecutivo con Nerdix y exporta en PDF, DOCX o Markdown.',
       actionLabel: 'Ir a Informes',
-      onClick: () => onGoTab('reports'),
+      onClick: () => handleGoStepTab('reports'),
     },
   ];
 
