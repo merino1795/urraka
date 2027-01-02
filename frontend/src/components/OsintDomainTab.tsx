@@ -36,6 +36,87 @@ const SEV_LABEL: Record<string, string> = {
   low: 'Bajo',
 };
 
+function normalizeOsintReport(raw: unknown): OsintReport | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.id !== 'string' || typeof r.domain !== 'string') return null;
+  const dns = (r.dns && typeof r.dns === 'object' ? r.dns : {}) as Record<string, unknown>;
+  const rdap = (r.rdap && typeof r.rdap === 'object' ? r.rdap : {}) as Record<string, unknown>;
+  const tls = (r.tls && typeof r.tls === 'object' ? r.tls : {}) as Record<string, unknown>;
+  const http = (r.http && typeof r.http === 'object' ? r.http : {}) as Record<string, unknown>;
+  return {
+    id: r.id,
+    audit_id: typeof r.audit_id === 'string' ? r.audit_id : null,
+    domain: r.domain,
+    score: typeof r.score === 'number' && Number.isFinite(r.score) ? Math.max(0, Math.min(100, r.score)) : 0,
+    grade: typeof r.grade === 'string' ? r.grade : 'N/A',
+    provider_used: typeof r.provider_used === 'string' ? r.provider_used : 'nerdix',
+    nerdix_summary: typeof r.nerdix_summary === 'string' ? r.nerdix_summary : '',
+    dns: {
+      a: Array.isArray(dns.a) ? dns.a.filter((x): x is string => typeof x === 'string') : [],
+      aaaa: Array.isArray(dns.aaaa) ? dns.aaaa.filter((x): x is string => typeof x === 'string') : [],
+      mx: Array.isArray(dns.mx) ? dns.mx.filter((x): x is string => typeof x === 'string') : [],
+      ns: Array.isArray(dns.ns) ? dns.ns.filter((x): x is string => typeof x === 'string') : [],
+      caa: Array.isArray(dns.caa) ? dns.caa.filter((x): x is string => typeof x === 'string') : [],
+      txt_count: typeof dns.txt_count === 'number' ? dns.txt_count : 0,
+      spf: typeof dns.spf === 'string' ? dns.spf : '',
+      dmarc: typeof dns.dmarc === 'string' ? dns.dmarc : '',
+      dmarc_policy: typeof dns.dmarc_policy === 'string' ? dns.dmarc_policy : 'missing',
+      mail_provider: typeof dns.mail_provider === 'string' ? dns.mail_provider : 'Desconocido',
+    },
+    rdap: {
+      available: Boolean(rdap.available),
+      registrar: typeof rdap.registrar === 'string' ? rdap.registrar : '',
+      created_at: typeof rdap.created_at === 'string' ? rdap.created_at : '',
+      expires_at: typeof rdap.expires_at === 'string' ? rdap.expires_at : '',
+      updated_at: typeof rdap.updated_at === 'string' ? rdap.updated_at : '',
+      statuses: Array.isArray(rdap.statuses) ? rdap.statuses.filter((x): x is string => typeof x === 'string') : [],
+    },
+    tls: {
+      available: Boolean(tls.available),
+      issuer: typeof tls.issuer === 'string' ? tls.issuer : '',
+      subject_cn: typeof tls.subject_cn === 'string' ? tls.subject_cn : '',
+      not_before: typeof tls.not_before === 'string' ? tls.not_before : '',
+      not_after: typeof tls.not_after === 'string' ? tls.not_after : '',
+      days_until_expiry: typeof tls.days_until_expiry === 'number' ? tls.days_until_expiry : null,
+      protocol: typeof tls.protocol === 'string' ? tls.protocol : '',
+      san_count: typeof tls.san_count === 'number' ? tls.san_count : 0,
+      san_sample: Array.isArray(tls.san_sample) ? tls.san_sample.filter((x): x is string => typeof x === 'string') : [],
+      error: typeof tls.error === 'string' ? tls.error : undefined,
+    },
+    http: {
+      reachable: Boolean(http.reachable),
+      final_url: typeof http.final_url === 'string' ? http.final_url : '',
+      status_code: typeof http.status_code === 'number' ? http.status_code : 0,
+      https_enforced: Boolean(http.https_enforced),
+      server_banner: typeof http.server_banner === 'string' ? http.server_banner : '',
+      powered_by: typeof http.powered_by === 'string' ? http.powered_by : '',
+      present_headers: Array.isArray(http.present_headers)
+        ? http.present_headers.filter(
+            (h): h is { header: string; description: string; value: string } =>
+              Boolean(h && typeof h === 'object' && 'header' in h)
+          )
+        : [],
+      missing_headers: Array.isArray(http.missing_headers)
+        ? http.missing_headers.filter(
+            (h): h is { header: string; description: string; severity: string } =>
+              Boolean(h && typeof h === 'object' && 'header' in h)
+          )
+        : [],
+      has_security_txt: Boolean(http.has_security_txt),
+      has_robots_txt: Boolean(http.has_robots_txt),
+    },
+    subdomains: Array.isArray(r.subdomains) ? r.subdomains.filter((x): x is string => typeof x === 'string') : [],
+    findings: Array.isArray(r.findings)
+      ? r.findings.filter((f): f is OsintReport['findings'][number] => Boolean(f && typeof f === 'object' && 'title' in f))
+      : [],
+    mapped_controls: Array.isArray(r.mapped_controls)
+      ? r.mapped_controls.filter((x): x is string => typeof x === 'string')
+      : [],
+    created_at: typeof r.created_at === 'string' ? r.created_at : new Date().toISOString(),
+  };
+}
+
 export const OsintDomainTab: React.FC<Props> = ({ auditId, readOnly }) => {
   const [reports, setReports] = useState<OsintReport[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -46,7 +127,10 @@ export const OsintDomainTab: React.FC<Props> = ({ auditId, readOnly }) => {
 
   const load = async () => {
     try {
-      const list = await api.listOsintReports();
+      const rawList = await api.listOsintReports();
+      const list = Array.isArray(rawList)
+        ? rawList.map(normalizeOsintReport).filter((r): r is OsintReport => r !== null)
+        : [];
       setReports(list);
       if (list.length > 0 && !selectedId) {
         setSelectedId(list[0].id);
@@ -69,7 +153,11 @@ export const OsintDomainTab: React.FC<Props> = ({ auditId, readOnly }) => {
     setError('');
     setMsg('');
     try {
-      const created = await api.analyzeOsintDomain(domainInput.trim(), auditId);
+      const createdRaw = await api.analyzeOsintDomain(domainInput.trim(), auditId);
+      const created = normalizeOsintReport(createdRaw);
+      if (!created) {
+        throw new Error('Respuesta OSINT con formato inesperado.');
+      }
       setReports((prev) => [created, ...prev]);
       setSelectedId(created.id);
       setDomainInput('');

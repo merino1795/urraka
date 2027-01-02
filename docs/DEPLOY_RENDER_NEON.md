@@ -16,10 +16,12 @@ Urraka está empaquetado con un **Dockerfile multi-etapa** que compila el fronte
 2. En [render.com](https://render.com), pulsa **New + → Blueprint** (detecta `render.yaml` automáticamente) o **Web Service → Docker**.
 3. Configura las variables de entorno obligatorias en Render:
    - `APP_ENV` = `production`
-   - `SECRET_KEY` = (generada automáticamente o con `python -c "import secrets; print(secrets.token_urlsafe(64))"`)
+   - `SECRET_KEY` = (generada automáticamente o con `python -c "import secrets; print(secrets.token_urlsafe(64))"`) — *el arranque se bloquea si se deja la clave de desarrollo*
+   - `FERNET_SECRET_KEY` = *(recomendado: clave aleatoria independiente de 64 chars para cifrado Fernet de API Keys/2FA/S3; si se omite se deriva con HKDF-SHA256)*
    - `DATABASE_URL` = *(tu cadena de conexión de Neon)*
-   - `CORS_ORIGINS` = `https://tu-servicio.onrender.com`
-   - `PUBLIC_APP_URL` = `https://tu-servicio.onrender.com` *(necesaria para los enlaces de recuperación de contraseña y el escudo corporativo en los correos HTML)*
+   - `CORS_ORIGINS` = `https://urraka-saas-zxqi.onrender.com` *(o tu dominio propio; nunca `*` en producción)*
+   - `PUBLIC_APP_URL` = `https://urraka-saas-zxqi.onrender.com` *(necesaria para los enlaces de recuperación de contraseña y el escudo corporativo en los correos HTML)*
+   - `TRUSTED_PROXIES` = `127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16` *(proxies de confianza para `X-Forwarded-For`)*
    - `PLATFORM_ADMIN_EMAILS` = `tu-correo-operador@tuempresa.com` *(habilita el Panel Operador Zero-Access y la bandeja de respuestas a tickets de soporte)*
    - `STORAGE_BACKEND` = `database` *(guarda evidencias en Neon para no perder archivos al reiniciarse el contenedor gratuito de Render)*
    - `MAX_LARGE_ANALYSIS_MB` = `500`
@@ -50,12 +52,12 @@ Sin variables de Stripe, Urraka funciona en **Modo Sandbox** para demostraciones
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO` y `STRIPE_PRICE_ENTERPRISE`.
 
 ## Paso 6: Conectar tu IA Local (Ollama / LM Studio) desde Render o desde casa
-- **En red local / desarrollo**: introduce directamente `http://127.0.0.1:11434` (Ollama) o `http://192.168.1.X:1234/v1` (LM Studio).
+- **En red local / desarrollo**: introduce directamente `http://127.0.0.1:11434` (Ollama) o `http://192.168.1.X:1234/v1` (LM Studio; Urraka normaliza `/v1` automáticamente y desactiva el razonamiento infinito en Qwen3).
 - **Si Urraka está desplegado en Render**: Render está en internet y no puede ver tu IP privada `192.168.x.x`. Expón tu Ollama temporalmente con un túnel HTTPS gratuito:
   ```bash
   cloudflared tunnel --url http://localhost:11434
   ```
-  Copia la URL `https://xxxx.trycloudflare.com` en el modal **"Conectar tu IA para esta sesión"** que aparece automáticamente en cada inicio de sesión.
+  Copia la URL `https://xxxx.trycloudflare.com` en el modal **"Conectar a Nerdix (IA) para esta sesión"** (solo se muestra automáticamente al iniciar sesión si aún no configuraste IA o si usas IA local por túnel remoto).
 
 ## Paso 7: Conectar la App Android (`Urraka Field` · Flutter)
 1. Compila o instala el APK release (`cd mobile && flutter build apk --release`).

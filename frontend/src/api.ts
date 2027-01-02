@@ -54,28 +54,81 @@ export async function sha256File(file: File): Promise<string> {
 
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
-const ACCESS_KEY = 'ng_access_token';
-const REFRESH_KEY = 'ng_refresh_token';
+const LEGACY_ACCESS_KEY = 'ng_access_token';
+const LEGACY_REFRESH_KEY = 'ng_refresh_token';
+
+// Store short-lived access token ONLY in memory (never in sessionStorage/localStorage)
+// while the backend manages the refresh token inside an HttpOnly; SameSite=Strict cookie (C3/H5).
+let inMemoryAccessToken = '';
+
+function purgeLegacyStorage() {
+  try {
+    sessionStorage.removeItem(LEGACY_ACCESS_KEY);
+    sessionStorage.removeItem(LEGACY_REFRESH_KEY);
+  } catch {
+    // ignore storage errors in restricted contexts
+  }
+}
+purgeLegacyStorage();
+
+export function safePathSeg(value: string): string {
+  const cleaned = String(value ?? '').trim();
+  if (!cleaned || cleaned.includes('..') || cleaned.includes('/') || cleaned.includes('\\') || cleaned.includes('\0')) {
+    throw new Error('Identificador de ruta no válido.');
+  }
+  return encodeURIComponent(cleaned);
+}
+
+function assertSafeApiPath(path: string): void {
+  if (!path.startsWith('/') || path.includes('..') || path.includes('://')) {
+    throw new Error('Ruta de API bloqueada por validación de seguridad.');
+  }
+}
 
 export function getStoredTokens() {
   return {
-    access: sessionStorage.getItem(ACCESS_KEY) || '',
-    refresh: sessionStorage.getItem(REFRESH_KEY) || '',
+    access: inMemoryAccessToken,
+    refresh: '',
   };
 }
 
-export function setStoredTokens(access: string, refresh: string) {
-  sessionStorage.setItem(ACCESS_KEY, access);
-  sessionStorage.setItem(REFRESH_KEY, refresh);
+export function setStoredTokens(access: string, _refresh = '') {
+  inMemoryAccessToken = access || '';
+  purgeLegacyStorage();
 }
 
 export function clearStoredTokens() {
-  sessionStorage.removeItem(ACCESS_KEY);
-  sessionStorage.removeItem(REFRESH_KEY);
+  inMemoryAccessToken = '';
+  purgeLegacyStorage();
+}
+
+export async function tryRestoreSession(): Promise<boolean> {
+  if (inMemoryAccessToken) return true;
+  try {
+    const refreshRes = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    if (!refreshRes.ok) {
+      clearStoredTokens();
+      return false;
+    }
+    const pair: TokenPair = await refreshRes.json();
+    if (pair.access_token) {
+      setStoredTokens(pair.access_token);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 async function rawRequest(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
-  const { access, refresh } = getStoredTokens();
+  assertSafeApiPath(path);
+  const { access } = getStoredTokens();
   const headers = new Headers(init.headers || {});
   if (access && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${access}`);
@@ -84,17 +137,15 @@ async function rawRequest(path: string, init: RequestInit = {}, retry = true): P
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    credentials: 'include',
+    headers,
+  });
 
-  if (res.status === 401 && retry && refresh && !path.includes('/auth/')) {
-    const refreshRes = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: refresh }),
-    });
-    if (refreshRes.ok) {
-      const pair: TokenPair = await refreshRes.json();
-      setStoredTokens(pair.access_token, pair.refresh_token);
+  if (res.status === 401 && retry && !path.includes('/auth/')) {
+    const restored = await tryRestoreSession();
+    if (restored) {
       return rawRequest(path, init, false);
     }
     clearStoredTokens();
@@ -147,6 +198,13 @@ export const api = {
     });
     setStoredTokens(pair.access_token, pair.refresh_token);
     return pair;
+  },
+  async logout() {
+    try {
+      await rawRequest('/api/v1/auth/logout', { method: 'POST', body: JSON.stringify({}) }, false);
+    } finally {
+      clearStoredTokens();
+    }
   },
   verifyEmail: (code: string) =>
     jsonRequest<User>('/api/v1/auth/verify-email', { method: 'POST', body: JSON.stringify({ code }) }),
@@ -212,17 +270,17 @@ export const api = {
   createSupportTicket: (body: { category: string; priority: string; subject: string; message: string }) =>
     jsonRequest<SupportTicket>('/api/v1/support/tickets', { method: 'POST', body: JSON.stringify(body) }),
   adminListSupportTickets: (statusFilter: 'all' | 'open' | 'in_progress' | 'resolved' = 'all') =>
-    jsonRequest<SupportTicket[]>(`/api/v1/support/admin/tickets?status_filter=${statusFilter}`),
+    jsonRequest<SupportTicket[]>(`/api/v1/support/admin/tickets?status_filter=${encodeURIComponent(statusFilter)}`),
   adminReplySupportTicket: (
     ticketId: string,
     body: { message: string; status?: 'open' | 'in_progress' | 'resolved' }
   ) =>
-    jsonRequest<SupportTicket>(`/api/v1/support/admin/tickets/${ticketId}/reply`, {
+    jsonRequest<SupportTicket>(`/api/v1/support/admin/tickets/${safePathSeg(ticketId)}/reply`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),
   adminUpdateSupportTicketStatus: (ticketId: string, status: 'open' | 'in_progress' | 'resolved') =>
-    jsonRequest<SupportTicket>(`/api/v1/support/admin/tickets/${ticketId}/status`, {
+    jsonRequest<SupportTicket>(`/api/v1/support/admin/tickets/${safePathSeg(ticketId)}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
@@ -240,14 +298,14 @@ export const api = {
     memberId: string,
     body: { full_name?: string; role?: MemberRole; is_active?: boolean; new_password?: string }
   ) =>
-    jsonRequest<User>(`/api/v1/tenant/members/${memberId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    jsonRequest<User>(`/api/v1/tenant/members/${safePathSeg(memberId)}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteMember: (memberId: string) =>
-    jsonRequest<{ deleted: boolean; message: string }>(`/api/v1/tenant/members/${memberId}`, { method: 'DELETE' }),
+    jsonRequest<{ deleted: boolean; message: string }>(`/api/v1/tenant/members/${safePathSeg(memberId)}`, { method: 'DELETE' }),
 
   // Frameworks & Audits
   listFrameworks: () => jsonRequest<Framework[]>('/api/v1/frameworks'),
   listAudits: () => jsonRequest<AuditProject[]>('/api/v1/audits'),
-  getAudit: (auditId: string) => jsonRequest<AuditProject>(`/api/v1/audits/${auditId}`),
+  getAudit: (auditId: string) => jsonRequest<AuditProject>(`/api/v1/audits/${safePathSeg(auditId)}`),
   createAudit: (body: {
     framework_codes: string[];
     name: string;
@@ -256,18 +314,18 @@ export const api = {
     auditor_lead: string;
   }) => jsonRequest<AuditProject>('/api/v1/audits', { method: 'POST', body: JSON.stringify(body) }),
   getGapAnalysis: (auditId: string) =>
-    jsonRequest<AuditGapAnalysis>(`/api/v1/audits/${auditId}/gap-analysis`),
+    jsonRequest<AuditGapAnalysis>(`/api/v1/audits/${safePathSeg(auditId)}/gap-analysis`),
   submitQuestionnaire: (
     auditId: string,
     answers: { control_id: string; answer: 'yes' | 'partial' | 'no' | 'na'; maturity_level?: number; notes: string }[]
   ) =>
-    jsonRequest<AuditGapAnalysis>(`/api/v1/audits/${auditId}/questionnaire`, {
+    jsonRequest<AuditGapAnalysis>(`/api/v1/audits/${safePathSeg(auditId)}/questionnaire`, {
       method: 'POST',
       body: JSON.stringify({ answers }),
     }),
   updateAudit: (auditId: string, body: Partial<Pick<AuditProject, 'name' | 'scope' | 'status' | 'executive_summary'>>) =>
-    jsonRequest<AuditProject>(`/api/v1/audits/${auditId}`, { method: 'PATCH', body: JSON.stringify(body) }),
-  deleteAudit: (auditId: string) => jsonRequest<void>(`/api/v1/audits/${auditId}`, { method: 'DELETE' }),
+    jsonRequest<AuditProject>(`/api/v1/audits/${safePathSeg(auditId)}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteAudit: (auditId: string) => jsonRequest<void>(`/api/v1/audits/${safePathSeg(auditId)}`, { method: 'DELETE' }),
 
   // Controls
   updateControl: (
@@ -281,7 +339,7 @@ export const api = {
       responsible?: string;
     }
   ) =>
-    jsonRequest<AuditControl>(`/api/v1/audits/controls/${controlId}`, {
+    jsonRequest<AuditControl>(`/api/v1/audits/controls/${safePathSeg(controlId)}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
@@ -293,17 +351,17 @@ export const api = {
     fd.append('title', title);
     fd.append('notes', notes);
     fd.append('source', 'web');
-    return jsonRequest<Evidence>(`/api/v1/evidences/controls/${controlId}`, {
+    return jsonRequest<Evidence>(`/api/v1/evidences/controls/${safePathSeg(controlId)}`, {
       method: 'POST',
       body: fd,
     });
   },
   verifyEvidence: (evidenceId: string) =>
-    jsonRequest<EvidenceIntegrity>(`/api/v1/evidences/${evidenceId}/verify`),
+    jsonRequest<EvidenceIntegrity>(`/api/v1/evidences/${safePathSeg(evidenceId)}/verify`),
   deleteEvidence: (evidenceId: string) =>
-    jsonRequest<void>(`/api/v1/evidences/${evidenceId}`, { method: 'DELETE' }),
+    jsonRequest<void>(`/api/v1/evidences/${safePathSeg(evidenceId)}`, { method: 'DELETE' }),
   async fetchEvidenceBlob(evidenceId: string, inline = false): Promise<Blob> {
-    const res = await rawRequest(`/api/v1/evidences/${evidenceId}/download?inline=${inline}`);
+    const res = await rawRequest(`/api/v1/evidences/${safePathSeg(evidenceId)}/download?inline=${inline}`);
     if (!res.ok) throw new Error('No se pudo descargar la evidencia.');
     return res.blob();
   },
@@ -333,11 +391,11 @@ export const api = {
       body: JSON.stringify({ control_id: controlId, extra_context: extraContext }),
     }),
   draftSummaryAI: (auditId: string) =>
-    jsonRequest<{ provider_used: string; executive_summary: string }>(`/api/v1/reports/ai/draft-summary/${auditId}`, {
+    jsonRequest<{ provider_used: string; executive_summary: string }>(`/api/v1/reports/ai/draft-summary/${safePathSeg(auditId)}`, {
       method: 'POST',
     }),
   async downloadReport(auditId: string, format: 'pdf' | 'docx' | 'markdown', suggestedName: string) {
-    const res = await rawRequest(`/api/v1/reports/audits/${auditId}/${format}`);
+    const res = await rawRequest(`/api/v1/reports/audits/${safePathSeg(auditId)}/${safePathSeg(format)}`);
     if (!res.ok) throw new Error(`No se pudo generar el informe ${format.toUpperCase()}.`);
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
@@ -356,7 +414,7 @@ export const api = {
     options: ReportBrandingUpdate,
     suggestedName: string
   ) {
-    const res = await rawRequest(`/api/v1/reports/audits/${auditId}/export`, {
+    const res = await rawRequest(`/api/v1/reports/audits/${safePathSeg(auditId)}/export`, {
       method: 'POST',
       body: JSON.stringify({ format, options }),
     });
@@ -383,22 +441,22 @@ export const api = {
   },
 
   // Massive Document Streaming Analyzer (55,000+ pages)
-  listAnalyses: (auditId: string) => jsonRequest<DocumentAnalysis[]>(`/api/v1/analyzer/audits/${auditId}`),
+  listAnalyses: (auditId: string) => jsonRequest<DocumentAnalysis[]>(`/api/v1/analyzer/audits/${safePathSeg(auditId)}`),
   analyzeMassiveDocument: (auditId: string, file: File, userFocus: string) => {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('user_focus', userFocus);
-    return jsonRequest<DocumentAnalysis>(`/api/v1/analyzer/audits/${auditId}/analyze`, {
+    return jsonRequest<DocumentAnalysis>(`/api/v1/analyzer/audits/${safePathSeg(auditId)}/analyze`, {
       method: 'POST',
       body: fd,
     });
   },
   applyAnalysisToControls: (analysisId: string) =>
-    jsonRequest<{ updated_controls: number; control_codes: string[] }>(`/api/v1/analyzer/${analysisId}/apply`, {
+    jsonRequest<{ updated_controls: number; control_codes: string[] }>(`/api/v1/analyzer/${safePathSeg(analysisId)}/apply`, {
       method: 'POST',
     }),
   deleteAnalysis: (analysisId: string) =>
-    jsonRequest<void>(`/api/v1/analyzer/${analysisId}`, { method: 'DELETE' }),
+    jsonRequest<void>(`/api/v1/analyzer/${safePathSeg(analysisId)}`, { method: 'DELETE' }),
 
   // BYOAI User Config (Local + Online + Dynamic IP Check)
   getAIConfig: () => jsonRequest<UserAIConfig>('/api/v1/ai-config'),
@@ -463,7 +521,7 @@ export const api = {
       source: 'web' | 'mobile';
     }
   ) =>
-    jsonRequest<Evidence>(`/api/v1/evidences/controls/${controlId}/external`, {
+    jsonRequest<Evidence>(`/api/v1/evidences/controls/${safePathSeg(controlId)}/external`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),
@@ -484,7 +542,7 @@ export const api = {
       user_focus: string;
     }
   ) =>
-    jsonRequest<DocumentAnalysis>(`/api/v1/analyzer/audits/${auditId}/register-edge`, {
+    jsonRequest<DocumentAnalysis>(`/api/v1/analyzer/audits/${safePathSeg(auditId)}/register-edge`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),
@@ -566,9 +624,9 @@ export const api = {
     max_audits: number;
   }) => jsonRequest<IssuedLicense>('/api/v1/licensing/issue', { method: 'POST', body: JSON.stringify(body) }),
   revokeLicense: (licenseId: string) =>
-    jsonRequest<IssuedLicense>(`/api/v1/licensing/${licenseId}/revoke`, { method: 'POST' }),
+    jsonRequest<IssuedLicense>(`/api/v1/licensing/${safePathSeg(licenseId)}/revoke`, { method: 'POST' }),
   renewLicense: (licenseId: string, extra_days = 365) =>
-    jsonRequest<IssuedLicense>(`/api/v1/licensing/${licenseId}/renew`, {
+    jsonRequest<IssuedLicense>(`/api/v1/licensing/${safePathSeg(licenseId)}/renew`, {
       method: 'POST',
       body: JSON.stringify({ extra_days }),
     }),
@@ -639,7 +697,7 @@ export const api = {
       body: JSON.stringify(body),
     }),
   async downloadCollectorScript(platform: 'linux' | 'windows') {
-    const res = await rawRequest(`/api/v1/tech-audit/collector-script/${platform}`);
+    const res = await rawRequest(`/api/v1/tech-audit/collector-script/${safePathSeg(platform)}`);
     if (!res.ok) throw new Error('No se pudo descargar el script recolector.');
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
@@ -756,11 +814,11 @@ export const api = {
       remediation_plan: string;
       due_date: string;
     }>
-  ) => jsonRequest<VulnerabilityItem>(`/api/v1/vulnerabilities/${vulnId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  ) => jsonRequest<VulnerabilityItem>(`/api/v1/vulnerabilities/${safePathSeg(vulnId)}`, { method: 'PATCH', body: JSON.stringify(body) }),
   proposeVulnerabilityFix: (vulnId: string) =>
-    jsonRequest<VulnerabilityItem>(`/api/v1/vulnerabilities/${vulnId}/propose-fix`, { method: 'POST' }),
+    jsonRequest<VulnerabilityItem>(`/api/v1/vulnerabilities/${safePathSeg(vulnId)}/propose-fix`, { method: 'POST' }),
   deleteVulnerability: (vulnId: string) =>
-    jsonRequest<void>(`/api/v1/vulnerabilities/${vulnId}`, { method: 'DELETE' }),
+    jsonRequest<void>(`/api/v1/vulnerabilities/${safePathSeg(vulnId)}`, { method: 'DELETE' }),
   async downloadVulnerabilitiesMarkdown() {
     const res = await rawRequest('/api/v1/vulnerabilities/export/markdown');
     if (!res.ok) throw new Error('No se pudo exportar el plan de vulnerabilidades.');
@@ -783,9 +841,9 @@ export const api = {
       body: JSON.stringify({ domain, audit_id: audit_id || null }),
     }),
   deleteOsintReport: (reportId: string) =>
-    jsonRequest<void>(`/api/v1/osint/reports/${reportId}`, { method: 'DELETE' }),
+    jsonRequest<void>(`/api/v1/osint/reports/${safePathSeg(reportId)}`, { method: 'DELETE' }),
   async downloadOsintMarkdown(reportId: string, domain: string) {
-    const res = await rawRequest(`/api/v1/osint/reports/${reportId}/markdown`);
+    const res = await rawRequest(`/api/v1/osint/reports/${safePathSeg(reportId)}/markdown`);
     if (!res.ok) throw new Error('No se pudo descargar el dossier OSINT.');
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
@@ -809,12 +867,12 @@ export const api = {
     }
   ) =>
     jsonRequest<{ tenant_id: string; plan: string; subscription_status: string; is_active: boolean; message: string }>(
-      `/api/v1/platform-admin/tenants/${tenantId}/subscription`,
+      `/api/v1/platform-admin/tenants/${safePathSeg(tenantId)}/subscription`,
       { method: 'PATCH', body: JSON.stringify(body) }
     ),
   adminDeleteTenant: (tenantId: string) =>
     jsonRequest<{ deleted: boolean; tenant_id: string; users_deleted: number; message: string }>(
-      `/api/v1/platform-admin/tenants/${tenantId}`,
+      `/api/v1/platform-admin/tenants/${safePathSeg(tenantId)}`,
       { method: 'DELETE' }
     ),
 

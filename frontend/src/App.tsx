@@ -32,7 +32,7 @@ import {
   UserCog,
   X,
 } from 'lucide-react';
-import { api, clearStoredTokens, getStoredTokens } from './api';
+import { api, clearStoredTokens, tryRestoreSession } from './api';
 import { AccountSecurityAndSupportModal } from './components/AccountSecurityAndSupportModal';
 import { AIConnectionModal } from './components/AIConnectionModal';
 import { AuthScreen } from './components/AuthScreen';
@@ -400,8 +400,8 @@ export function App() {
         setBooting(false);
         return;
       }
-      const { access } = getStoredTokens();
-      if (!access) {
+      const restored = await tryRestoreSession();
+      if (!restored) {
         setBooting(false);
         return;
       }
@@ -433,7 +433,7 @@ export function App() {
   };
 
   const handleLogout = () => {
-    clearStoredTokens();
+    void api.logout().catch(() => clearStoredTokens());
     setUser(null);
     setSelectedAudit(null);
     setAiConfig(null);

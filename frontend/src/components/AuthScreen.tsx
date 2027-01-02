@@ -56,6 +56,8 @@ const CAPABILITIES = [
   },
 ];
 
+const JWT_SHAPE_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+
 function readResetTokenFromUrl(): string {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -143,7 +145,7 @@ export const AuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
 
   const passwordChecks = useMemo(() => {
     return {
-      length: password.length >= 10,
+      length: password.length >= 12,
       upper: /[A-Z]/.test(password),
       lower: /[a-z]/.test(password),
       digit: /\d/.test(password),
@@ -234,6 +236,11 @@ export const AuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
     setLoading(true);
     try {
       if (mfaChallenge) {
+        if (!JWT_SHAPE_RE.test(mfaChallenge)) {
+          setMfaChallenge('');
+          setError('Reto 2FA no válido. Inicia sesión de nuevo.');
+          return;
+        }
         const pair = await api.verifyLoginMfa(mfaChallenge, mfaCode);
         if (pair.user) onAuthenticated(pair.user);
         return;
@@ -244,6 +251,10 @@ export const AuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
           : await api.login({ email, password });
 
       if (pair.mfa_required && pair.mfa_challenge_token) {
+        if (!JWT_SHAPE_RE.test(pair.mfa_challenge_token)) {
+          setError('Respuesta 2FA inválida del servidor.');
+          return;
+        }
         setMfaChallenge(pair.mfa_challenge_token);
         setMfaCode('');
         return;
@@ -278,7 +289,7 @@ export const AuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-slate-400">
         {[
-          { ok: passwordChecks.length, label: '10+ caracteres' },
+          { ok: passwordChecks.length, label: '12+ caracteres' },
           { ok: passwordChecks.upper, label: 'Mayúscula' },
           { ok: passwordChecks.lower, label: 'Minúscula' },
           { ok: passwordChecks.digit, label: 'Número' },

@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
+import ipaddress
+import logging
+import math
 import re
 import time
 import uuid
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -19,26 +23,99 @@ from app.config import get_settings
 from app.database import get_db
 from app.models import AuditControl, AuditLog, AuditProject, Evidence, Tenant, User
 
+logger = logging.getLogger("urraka.security")
+
 _ph = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2)
 _bearer = HTTPBearer(auto_error=False)
 
+COMMON_WEAK_PASSWORDS = {
+    "password123!",
+    "password1234!",
+    "qwerty12345!",
+    "admin123456!",
+    "welcome1234!",
+    "changeme123!",
+    "abc12345678!",
+    "1234567890aa!",
+    "urraka12345!",
+}
+
+# Bounded in-memory JTI revocation list (jti -> exp_unix_ts) for logout & refresh rotation
+_revoked_jtis: dict[str, float] = {}
+_MAX_REVOKED_JTIS = 50_000
+
+
+def _prune_revoked_jtis(now_ts: float) -> None:
+    if len(_revoked_jtis) < 1000:
+        return
+    expired = [k for k, exp in _revoked_jtis.items() if exp <= now_ts]
+    for k in expired:
+        _revoked_jtis.pop(k, None)
+    if len(_revoked_jtis) > _MAX_REVOKED_JTIS:
+        for k in list(_revoked_jtis.keys())[: len(_revoked_jtis) - _MAX_REVOKED_JTIS]:
+            _revoked_jtis.pop(k, None)
+
+
+def revoke_token_jti(jti: str, exp_ts: float | int) -> None:
+    if not jti:
+        return
+    now_ts = time.time()
+    _prune_revoked_jtis(now_ts)
+    _revoked_jtis[jti] = float(exp_ts)
+
+
+def is_token_jti_revoked(jti: str) -> bool:
+    if not jti:
+        return False
+    exp = _revoked_jtis.get(jti)
+    if exp is None:
+        return False
+    if exp <= time.time():
+        _revoked_jtis.pop(jti, None)
+        return False
+    return True
+
+
+def password_version_hash(password_hash: str) -> str:
+    """Short non-reversible fingerprint of the user's current password hash to invalidate old tokens on password change."""
+    return hashlib.sha256((password_hash or "").encode("utf-8")).hexdigest()[:12]
+
 
 class SlidingWindowRateLimiter:
+    _MAX_BUCKETS = 20_000
+
     def __init__(self) -> None:
         self._hits: dict[str, deque[float]] = defaultdict(deque)
 
-    def check(self, key: str, max_attempts: int, window_seconds: int) -> None:
+    def _prune_stale_buckets(self, now: float, window_seconds: int) -> None:
+        if len(self._hits) <= self._MAX_BUCKETS:
+            return
+        cutoff = now - window_seconds
+        stale = [k for k, q in self._hits.items() if not q or q[-1] < cutoff]
+        for k in stale:
+            self._hits.pop(k, None)
+
+    def check(self, key: str, max_attempts: int, window_seconds: int) -> int:
+        """Record a hit and raise 429 when limit exceeded. Returns remaining attempts."""
         now = time.monotonic()
+        self._prune_stale_buckets(now, window_seconds)
         bucket = self._hits[key]
         cutoff = now - window_seconds
         while bucket and bucket[0] < cutoff:
             bucket.popleft()
         if len(bucket) >= max_attempts:
+            retry_after = max(1, int(window_seconds - (now - bucket[0])))
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="Demasiados intentos fallidos. Espera unos minutos antes de volver a intentarlo.",
+                headers={
+                    "Retry-After": str(retry_after),
+                    "X-RateLimit-Limit": str(max_attempts),
+                    "X-RateLimit-Remaining": "0",
+                },
             )
         bucket.append(now)
+        return max(0, max_attempts - len(bucket))
 
     def reset(self, key: str) -> None:
         self._hits.pop(key, None)
@@ -52,11 +129,19 @@ def slugify_tenant(name: str) -> str:
     return f"{base}-{uuid.uuid4().hex[:6]}"
 
 
+def _shannon_entropy(text: str) -> float:
+    if not text:
+        return 0.0
+    counts = Counter(text)
+    length = len(text)
+    return -sum((c / length) * math.log2(c / length) for c in counts.values())
+
+
 def validate_password_strength(password: str) -> None:
-    if len(password) < 10:
+    if len(password) < 12:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="La contraseña debe tener al menos 10 caracteres.",
+            detail="La contraseña debe tener al menos 12 caracteres.",
         )
     if not (
         re.search(r"[A-Z]", password)
@@ -67,6 +152,16 @@ def validate_password_strength(password: str) -> None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="La contraseña debe incluir mayúsculas, minúsculas, números y un carácter especial.",
+        )
+    if password.lower() in COMMON_WEAK_PASSWORDS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Esa contraseña es demasiado común. Elige una contraseña única y más segura.",
+        )
+    if _shannon_entropy(password) < 2.8:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="La contraseña tiene muy baja variedad de caracteres (evita repeticiones simples).",
         )
 
 
@@ -79,7 +174,8 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
         return _ph.verify(password_hash, plain_password)
     except VerifyMismatchError:
         return False
-    except Exception:
+    except Exception as exc:
+        logger.warning("Error inesperado verificando hash Argon2id: %s", type(exc).__name__)
         return False
 
 
@@ -89,28 +185,36 @@ def create_token(
     role: str,
     token_type: str,
     expires_delta: timedelta,
+    *,
+    password_ver: str = "",
 ) -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)
-    payload = {
+    payload: dict[str, object] = {
         "sub": user_id,
         "tid": tenant_id,
         "role": role,
         "type": token_type,
+        "jti": uuid.uuid4().hex,
         "iat": int(now.timestamp()),
         "exp": int((now + expires_delta).timestamp()),
     }
-    return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algorithm)
+    if password_ver:
+        payload["pvh"] = password_ver
+    # Hardcoded HS256 to prevent algorithm confusion (H4)
+    return jwt.encode(payload, settings.secret_key, algorithm="HS256")
 
 
 def create_token_pair(user: User) -> tuple[str, str]:
     settings = get_settings()
+    pvh = password_version_hash(user.password_hash)
     access = create_token(
         user.id,
         user.tenant_id,
         user.role,
         "access",
         timedelta(minutes=settings.access_token_expire_minutes),
+        password_ver=pvh,
     )
     refresh = create_token(
         user.id,
@@ -118,6 +222,7 @@ def create_token_pair(user: User) -> tuple[str, str]:
         user.role,
         "refresh",
         timedelta(days=settings.refresh_token_expire_days),
+        password_ver=pvh,
     )
     return access, refresh
 
@@ -143,19 +248,58 @@ def decode_token(token: str, expected_type: str = "access") -> dict:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Tipo de token no válido.",
         )
+    if is_token_jti_revoked(str(payload.get("jti") or "")):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sesión cerrada o token revocado. Inicia sesión de nuevo.",
+        )
     return payload
 
 
+def _is_trusted_proxy(peer_ip: str) -> bool:
+    if not peer_ip:
+        return False
+    try:
+        addr = ipaddress.ip_address(peer_ip)
+    except ValueError:
+        return False
+    settings = get_settings()
+    for entry in (settings.trusted_proxies or "").split(","):
+        token = entry.strip()
+        if not token:
+            continue
+        try:
+            if "/" in token:
+                if addr in ipaddress.ip_network(token, strict=False):
+                    return True
+            elif addr == ipaddress.ip_address(token):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def get_client_ip(request: Request) -> str:
-    """Extract client IP with proxy validation to prevent X-Forwarded-For spoofing (H2)."""
+    """Extract client IP only trusting X-Forwarded-For from configured trusted proxies (H2)."""
+    peer_host = (request.client.host if request.client else "") or ""
     forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        # Validate that the first IP is not a private/unreliable IP when coming from external
-        first_ip = forwarded.split(",")[0].strip()[:64]
-        # Accept trusted proxy headers; reject obviously spoofed IPs
-        if first_ip and not first_ip.startswith("unknown"):
-            return first_ip
-    return (request.client.host if request.client else "unknown")[:64]
+    if forwarded and _is_trusted_proxy(peer_host):
+        candidates = [part.strip() for part in forwarded.split(",") if part.strip()]
+        # Walk from right to left to find the first IP that is not a trusted proxy
+        for raw_ip in reversed(candidates):
+            try:
+                parsed = ipaddress.ip_address(raw_ip)
+                if not _is_trusted_proxy(str(parsed)):
+                    return str(parsed)[:64]
+            except ValueError:
+                continue
+        # If every hop in X-Forwarded-For is a valid trusted/private IP, accept the leftmost valid IP
+        for raw_ip in candidates:
+            try:
+                return str(ipaddress.ip_address(raw_ip))[:64]
+            except ValueError:
+                continue
+    return (peer_host or "unknown")[:64]
 
 
 def record_audit_log(
@@ -197,6 +341,12 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuario no encontrado o deshabilitado.",
+        )
+    token_pvh = payload.get("pvh")
+    if token_pvh and token_pvh != password_version_hash(user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Tu sesión ha caducado tras un cambio de contraseña. Inicia sesión de nuevo.",
         )
     tenant = db.get(Tenant, user.tenant_id)
     if not tenant or not tenant.is_active:

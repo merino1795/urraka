@@ -525,7 +525,7 @@ export const AccountSecurityAndSupportModal: React.FC<Props> = ({
                     Cambiar mi contraseña
                   </div>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Mínimo 10 caracteres con mayúsculas, minúsculas, números y símbolo (hash Argon2id).
+                    Mínimo 12 caracteres con mayúsculas, minúsculas, números y símbolo (hash Argon2id).
                   </p>
                 </div>
 

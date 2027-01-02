@@ -10,7 +10,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Request, Response, UploadFile, status
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -57,7 +57,9 @@ from app.security import (
     hash_password,
     is_email_platform_admin,
     login_rate_limiter,
+    password_version_hash,
     record_audit_log,
+    revoke_token_jti,
     slugify_tenant,
     validate_password_strength,
     verify_password,
@@ -65,11 +67,42 @@ from app.security import (
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Autenticación, Verificación de Correo y 2FA"])
 
+REFRESH_COOKIE_NAME = "urraka_refresh_token"
+
+
+def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
+    settings = get_settings()
+    response.set_cookie(
+        key=REFRESH_COOKIE_NAME,
+        value=refresh_token,
+        httponly=True,
+        secure=(settings.app_env == "production"),
+        samesite="strict",
+        path="/api/v1/auth",
+        max_age=settings.refresh_token_expire_days * 86400,
+    )
+
+
+def _clear_refresh_cookie(response: Response) -> None:
+    settings = get_settings()
+    response.delete_cookie(
+        key=REFRESH_COOKIE_NAME,
+        path="/api/v1/auth",
+        httponly=True,
+        secure=(settings.app_env == "production"),
+        samesite="strict",
+    )
+
+
+def _hash_email_verification_code(email: str, code: str) -> str:
+    """Cryptographically bind verification code to the specific account email (L2)."""
+    return hash_code(f"{email.lower().strip()}:{code.strip()}")
+
 
 def _issue_verification_code(user: User) -> tuple[str, dict]:
     code = generate_email_verification_code()
     user.email_verified = False
-    user.verification_code_hash = hash_code(code)
+    user.verification_code_hash = _hash_email_verification_code(user.email, code)
     user.verification_expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
 
     delivery = send_transactional_email(
@@ -122,23 +155,46 @@ def _resolve_frontend_base_url(request: Request) -> str:
     return settings.public_app_url.rstrip("/")
 
 
-def _verify_mfa_or_recovery(user: User, code: str) -> bool:
+def _verify_mfa_or_recovery(user: User, code: str) -> tuple[bool, str, int]:
+    """Verify TOTP first; fall back to single-use recovery code and burn it immediately (H1)."""
     secret = decrypt_secret(user.mfa_secret_encrypted)
+    stored_hashes: list[str] = json.loads(user.mfa_recovery_codes_json or "[]")
     if secret and verify_totp_code(secret, code):
-        return True
+        return True, "totp", len(stored_hashes)
 
     # Fallback: single-use recovery code
-    stored_hashes: list[str] = json.loads(user.mfa_recovery_codes_json or "[]")
     candidate_hash = hash_code(code)
     if candidate_hash in stored_hashes:
         stored_hashes.remove(candidate_hash)
         user.mfa_recovery_codes_json = json.dumps(stored_hashes)
-        return True
-    return False
+        return True, "recovery_code", len(stored_hashes)
+    return False, "none", len(stored_hashes)
+
+
+def _notify_recovery_code_used(user: User, action_label: str, remaining_codes: int, ip: str) -> None:
+    send_transactional_email(
+        to_email=user.email,
+        subject="Alerta de seguridad: se usó un código de recuperación 2FA en Urraka",
+        body_text=(
+            f"Hola {user.full_name},\n\n"
+            f"Se ha utilizado un código de recuperación 2FA de un solo uso para {action_label} desde la IP {ip}.\n"
+            f"Códigos de recuperación restantes: {remaining_codes}.\n\n"
+            f"Si no reconoces esta acción, cambia tu contraseña y contacta con {get_settings().support_email}."
+        ),
+        html_title="Uso de código de recuperación 2FA",
+        html_greeting=f"Hola {user.full_name},",
+        html_paragraphs=[
+            f"Se ha consumido uno de tus códigos de recuperación 2FA para {action_label} (IP: {ip}).",
+            f"Te quedan {remaining_codes} código(s) de recuperación disponible(s). Este código ya no puede volver a usarse.",
+        ],
+        notice_title="¿No realizaste esta operación?",
+        notice_text=f"Cambia tu contraseña de inmediato y contacta con soporte ({get_settings().support_email}).",
+        category_badge="ALERTA 2FA · URRAKA",
+    )
 
 
 @router.post("/register", response_model=TokenPair, status_code=status.HTTP_201_CREATED)
-def register(payload: UserRegister, request: Request, db: Session = Depends(get_db)):
+def register(payload: UserRegister, request: Request, response: Response, db: Session = Depends(get_db)):
     email = payload.email.lower().strip()
     validate_password_strength(payload.password)
 
@@ -199,6 +255,7 @@ def register(payload: UserRegister, request: Request, db: Session = Depends(get_
     db.refresh(user)
 
     access, refresh = create_token_pair(user)
+    _set_refresh_cookie(response, refresh)
     settings = get_settings()
     show_demo_code = (not delivery["delivered"]) and (
         settings.app_env != "production" or settings.deployment_mode == "saas_demo"
@@ -223,6 +280,10 @@ def verify_email(
     if current_user.email_verified:
         return UserOut.model_validate(current_user)
 
+    ip = get_client_ip(request)
+    verify_rate_key = f"verify_email:{ip}:{current_user.id}"
+    login_rate_limiter.check(verify_rate_key, max_attempts=5, window_seconds=900)
+
     now = datetime.now(timezone.utc)
     exp = current_user.verification_expires_at
     if exp and exp.tzinfo is None:
@@ -233,11 +294,13 @@ def verify_email(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="El código ha caducado. Solicita uno nuevo.",
         )
-    if hash_code(payload.code) != current_user.verification_code_hash:
+    bound_hash = _hash_email_verification_code(current_user.email, payload.code)
+    if bound_hash != current_user.verification_code_hash:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Código de verificación incorrecto.",
         )
+    login_rate_limiter.reset(verify_rate_key)
 
     current_user.email_verified = True
     current_user.verification_code_hash = ""
@@ -296,7 +359,7 @@ def resend_verification(
 
 
 @router.post("/login", response_model=TokenPair)
-def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)):
+def login(payload: UserLogin, request: Request, response: Response, db: Session = Depends(get_db)):
     settings = get_settings()
     ip = get_client_ip(request)
     email = payload.email.lower().strip()
@@ -365,19 +428,34 @@ def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)):
     db.commit()
 
     access, refresh = create_token_pair(user)
+    _set_refresh_cookie(response, refresh)
     return TokenPair(access_token=access, refresh_token=refresh, user=UserOut.model_validate(user))
 
 
 @router.post("/login/mfa", response_model=TokenPair)
-def verify_login_mfa(payload: MFALoginVerifyRequest, request: Request, db: Session = Depends(get_db)):
-    """Complete login by validating the 6-digit TOTP code (or recovery code)."""
+def verify_login_mfa(
+    payload: MFALoginVerifyRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Complete login by validating the 6-digit TOTP code (or single-use recovery code)."""
+    settings = get_settings()
     ip = get_client_ip(request)
     decoded = decode_token(payload.mfa_challenge_token, expected_type="mfa_challenge")
     user = db.get(User, decoded["sub"])
     if not user or not user.is_active or not user.mfa_enabled:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Reto 2FA inválido.")
 
-    if not _verify_mfa_or_recovery(user, payload.code):
+    mfa_rate_key = f"mfa:{ip}:{user.id}"
+    login_rate_limiter.check(
+        mfa_rate_key,
+        max_attempts=settings.login_rate_limit_max_attempts,
+        window_seconds=settings.login_rate_limit_window_seconds,
+    )
+
+    mfa_ok, mfa_method, remaining_codes = _verify_mfa_or_recovery(user, payload.code)
+    if not mfa_ok:
         record_audit_log(
             db,
             action="auth.mfa_failed",
@@ -391,17 +469,30 @@ def verify_login_mfa(payload: MFALoginVerifyRequest, request: Request, db: Sessi
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Código 2FA inválido o caducado.")
 
     login_rate_limiter.reset(f"{ip}:{user.email}")
+    login_rate_limiter.reset(mfa_rate_key)
+    if mfa_method == "recovery_code":
+        record_audit_log(
+            db,
+            action="auth.mfa_recovery_code_used",
+            resource_type="user",
+            resource_id=user.id,
+            details=f"Código de recuperación 2FA consumido en login (restantes={remaining_codes})",
+            user=user,
+            ip_address=ip,
+        )
+        _notify_recovery_code_used(user, "iniciar sesión", remaining_codes, ip)
     record_audit_log(
         db,
         action="auth.login_mfa_success",
         resource_type="user",
         resource_id=user.id,
-        details="Inicio de sesión verificado con 2FA (TOTP)",
+        details=f"Inicio de sesión verificado con 2FA (método={mfa_method})",
         user=user,
         ip_address=ip,
     )
     db.commit()
     access, refresh = create_token_pair(user)
+    _set_refresh_cookie(response, refresh)
     return TokenPair(access_token=access, refresh_token=refresh, user=UserOut.model_validate(user))
 
 
@@ -457,37 +548,127 @@ def disable_mfa(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    ip = get_client_ip(request)
     if not verify_password(payload.password, current_user.password_hash):
         raise HTTPException(status_code=400, detail="Contraseña incorrecta.")
-    if current_user.mfa_enabled and not _verify_mfa_or_recovery(current_user, payload.code):
-        raise HTTPException(status_code=400, detail="Código 2FA o de recuperación incorrecto.")
+    mfa_method = "none"
+    remaining_codes = 0
+    if current_user.mfa_enabled:
+        mfa_ok, mfa_method, remaining_codes = _verify_mfa_or_recovery(current_user, payload.code)
+        if not mfa_ok:
+            raise HTTPException(status_code=400, detail="Código 2FA o de recuperación incorrecto.")
 
     current_user.mfa_enabled = False
     current_user.mfa_secret_encrypted = ""
     current_user.mfa_recovery_codes_json = "[]"
+
+    if mfa_method == "recovery_code":
+        record_audit_log(
+            db,
+            action="auth.mfa_recovery_code_used",
+            resource_type="user",
+            resource_id=current_user.id,
+            details=f"Código de recuperación 2FA consumido para desactivar 2FA (restantes previos={remaining_codes})",
+            user=current_user,
+            ip_address=ip,
+        )
+        _notify_recovery_code_used(current_user, "desactivar 2FA", 0, ip)
 
     record_audit_log(
         db,
         action="auth.mfa_disabled",
         resource_type="user",
         resource_id=current_user.id,
-        details="Autenticación 2FA desactivada",
+        details=f"Autenticación 2FA desactivada (método={mfa_method})",
         user=current_user,
-        ip_address=get_client_ip(request),
+        ip_address=ip,
     )
     db.commit()
     return {"mfa_enabled": False}
 
 
 @router.post("/refresh", response_model=TokenPair)
-def refresh_tokens(payload: RefreshRequest, db: Session = Depends(get_db)):
-    decoded = decode_token(payload.refresh_token, expected_type="refresh")
+def refresh_tokens(
+    request: Request,
+    response: Response,
+    payload: RefreshRequest | None = Body(default=None),
+    db: Session = Depends(get_db),
+):
+    raw_refresh = (payload.refresh_token if payload and payload.refresh_token else "") or (
+        request.cookies.get(REFRESH_COOKIE_NAME) or ""
+    )
+    if not raw_refresh:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token ausente.")
+
+    decoded = decode_token(raw_refresh, expected_type="refresh")
     user = db.get(User, decoded["sub"])
     if not user or not user.is_active:
+        _clear_refresh_cookie(response)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sesión no válida.")
 
+    token_pvh = decoded.get("pvh")
+    if token_pvh and token_pvh != password_version_hash(user.password_hash):
+        _clear_refresh_cookie(response)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sesión caducada tras un cambio de contraseña. Inicia sesión de nuevo.",
+        )
+
+    # Refresh token rotation: revoke the used refresh token JTI immediately (H5)
+    if decoded.get("jti") and decoded.get("exp"):
+        revoke_token_jti(str(decoded["jti"]), float(decoded["exp"]))
+
     access, refresh = create_token_pair(user)
+    _set_refresh_cookie(response, refresh)
     return TokenPair(access_token=access, refresh_token=refresh, user=UserOut.model_validate(user))
+
+
+@router.post("/logout", status_code=status.HTTP_200_OK)
+def logout(
+    request: Request,
+    response: Response,
+    payload: RefreshRequest | None = Body(default=None),
+    db: Session = Depends(get_db),
+):
+    """Revoke active access/refresh JWT JTIs and clear the HttpOnly refresh cookie (C3/H5)."""
+    ip = get_client_ip(request)
+    user_obj: User | None = None
+
+    auth_header = request.headers.get("authorization") or ""
+    if auth_header.lower().startswith("bearer "):
+        raw_access = auth_header[7:].strip()
+        try:
+            dec = decode_token(raw_access, expected_type="access")
+            revoke_token_jti(str(dec.get("jti") or ""), float(dec.get("exp") or 0))
+            user_obj = db.get(User, dec["sub"])
+        except HTTPException:
+            pass
+
+    raw_refresh = (payload.refresh_token if payload and payload.refresh_token else "") or (
+        request.cookies.get(REFRESH_COOKIE_NAME) or ""
+    )
+    if raw_refresh:
+        try:
+            dec_ref = decode_token(raw_refresh, expected_type="refresh")
+            revoke_token_jti(str(dec_ref.get("jti") or ""), float(dec_ref.get("exp") or 0))
+            if not user_obj:
+                user_obj = db.get(User, dec_ref["sub"])
+        except HTTPException:
+            pass
+
+    _clear_refresh_cookie(response)
+    if user_obj:
+        record_audit_log(
+            db,
+            action="auth.logout",
+            resource_type="user",
+            resource_id=user_obj.id,
+            details="Sesión cerrada y tokens revocados",
+            user=user_obj,
+            ip_address=ip,
+        )
+        db.commit()
+    return {"logged_out": True}
 
 
 @router.get("/me", response_model=UserOut)
@@ -830,11 +1011,23 @@ def confirm_password_reset(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Esta cuenta tiene verificación en 2 pasos (2FA) activa. Introduce tu código autenticador o de recuperación.",
             )
-        if not _verify_mfa_or_recovery(user, payload.mfa_code.strip()):
+        mfa_ok, mfa_method, remaining_codes = _verify_mfa_or_recovery(user, payload.mfa_code.strip())
+        if not mfa_ok:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Código 2FA o de recuperación incorrecto.",
             )
+        if mfa_method == "recovery_code":
+            record_audit_log(
+                db,
+                action="auth.mfa_recovery_code_used",
+                resource_type="user",
+                resource_id=user.id,
+                details=f"Código de recuperación 2FA consumido en recuperación de contraseña (restantes={remaining_codes})",
+                user=user,
+                ip_address=ip,
+            )
+            _notify_recovery_code_used(user, "restablecer la contraseña", remaining_codes, ip)
 
     validate_password_strength(payload.new_password)
     user.password_hash = hash_password(payload.new_password)

@@ -76,9 +76,16 @@ def _call_openai_compatible(
     api_key: str,
     model: str,
     provider: str = "openai_compatible",
+    mode: str = "online",
     timeout: float = 25.0,
 ) -> str | None:
-    clean_base = _normalize_openai_base(base_url, provider)
+    try:
+        validated_base = validate_ai_endpoint_url(base_url, mode)
+    except HTTPException:
+        return None
+    if not validated_base:
+        return None
+    clean_base = _normalize_openai_base(validated_base, provider)
     url = clean_base if clean_base.endswith("/chat/completions") else f"{clean_base}/chat/completions"
     headers: dict[str, str] = {"Content-Type": "application/json"}
     if api_key:
@@ -102,7 +109,7 @@ def _call_openai_compatible(
         # Disable runaway chain-of-thought loops on Qwen3/DeepSeek thinking models in LM Studio
         payload["reasoning_effort"] = "none"
     try:
-        with httpx.Client(timeout=timeout) as client:
+        with httpx.Client(timeout=timeout, follow_redirects=False) as client:
             resp = client.post(url, headers=headers, json=payload)
             if resp.status_code in {400, 422} and "reasoning_effort" in payload:
                 payload.pop("reasoning_effort", None)
@@ -115,10 +122,13 @@ def _call_openai_compatible(
         return None
 
 
-def _call_ollama(prompt: str, *, base_url: str, model: str, api_key: str = "") -> str | None:
+def _call_ollama(prompt: str, *, base_url: str, model: str, api_key: str = "", mode: str = "local") -> str | None:
     if not base_url:
         return None
-    clean_base = base_url.rstrip("/")
+    try:
+        clean_base = validate_ai_endpoint_url(base_url, mode).rstrip("/")
+    except HTTPException:
+        return None
     url = f"{clean_base}/api/generate"
     headers: dict[str, str] = {"Content-Type": "application/json"}
     if api_key:
@@ -132,7 +142,7 @@ def _call_ollama(prompt: str, *, base_url: str, model: str, api_key: str = "") -
         "stream": False,
     }
     try:
-        with httpx.Client(timeout=45.0) as client:
+        with httpx.Client(timeout=45.0, follow_redirects=False) as client:
             resp = client.post(url, headers=headers, json=payload)
             resp.raise_for_status()
             return resp.json().get("response")
@@ -174,7 +184,7 @@ def test_ai_connection(
             }
 
     try:
-        with httpx.Client(timeout=8.0) as client:
+        with httpx.Client(timeout=8.0, follow_redirects=False) as client:
             if provider == "ollama":
                 if not endpoint_url:
                     return {
@@ -310,12 +320,19 @@ def _call_llm_if_configured(
                 api_key=api_key,
                 model=model or "local-model",
                 provider=prov,
+                mode=user_ai_config.mode,
                 timeout=90.0 if prov == "lmstudio" else 45.0,
             )
             if out:
                 return out, f"user:{prov}:{model or 'local-model'}"
         elif prov == "ollama" and endpoint:
-            out = _call_ollama(prompt, base_url=endpoint, model=model or "llama3.1", api_key=api_key)
+            out = _call_ollama(
+                prompt,
+                base_url=endpoint,
+                model=model or "llama3.1",
+                api_key=api_key,
+                mode=user_ai_config.mode,
+            )
             if out:
                 return out, f"user:ollama:{model or 'llama3.1'}"
 

@@ -52,27 +52,28 @@
 ### 4. Herramientas Defensivas de Ciberseguridad Integrales
 - **Asistente OSINT Pasivo de Dominios**: DNS vía DoH, SPF/DMARC/MX/CAA, registro RDAP, certificado HTTPS/TLS, cabeceras de seguridad HTTP, `security.txt` y subdominios en `crt.sh` con **protección anti-SSRF**, nota 0–100, resumen sencillo de Nerdix y exportación de **Dossier OSINT (`.md`)**.
 - **Auditoría Automática de Configuraciones de Servidor (Sin Subir Contraseñas)**:
-  - **Agente Local (`POST /defensive/scan-configs`)** y **Scripts Ligeros de 1 Comando (Linux `.sh` y Windows `.ps1`)** de solo lectura para `sshd_config`, `nginx.conf`, `apache2.conf`, `Dockerfile`, `docker-compose.yml`, Kubernetes, PostgreSQL/MySQL/Redis y `.env`, **censurando todas las contraseñas en origen** antes de salir del servidor.
+  - **Agente Local (`POST /defensive/scan-configs`)** y **Colectores Ligeros sin fricción** (script Linux `.sh` y archivo Windows `.bat` de doble clic sin permisos de administrador) de solo lectura para `sshd_config`, `nginx.conf`, `apache2.conf`, `Dockerfile`, `docker-compose.yml`, Kubernetes, PostgreSQL/MySQL/Redis y `.env`, **censurando todas las contraseñas en origen** antes de salir del servidor.
 - **Gestor de Vulnerabilidades**: registra, clasifica y **prioriza automáticamente** (`P1 - Urgente` a `P4 - Baja`, puntuación 0–100 y SLA), vincula controles normativos, propone **planes de remediación con Nerdix** y exporta el **Plan de Remediación (`.md`)**.
 - **Escudo de Correo Anti-Phishing y Auditoría Técnica de Red**: análisis de `.eml`, texto manual y escaneo efímero **IMAP/TLS de solo lectura** (SPF/DKIM/DMARC, suplantación de marca, adjuntos de riesgo), además de análisis defensivo de `nmap -sV` con **comandos no destructivos de verificación de parches**.
 
 ### 5. Gestión de Perfil, Recuperación Segura, Soporte Corporativo y SuperAdmin Zero-Access
 - **Experiencia de Interfaz Profesional (*Obsidian Glass*)**: paneles traslúcidos con fondo dinámico reactivo al puntero/scroll, transiciones direccionales encadenadas, barra lateral colapsable y paleta de comandos rápida (`Ctrl+K`).
-- **Perfil de Usuario, Recortador de Avatar y Gestión de Equipo**:
-  - Todos los usuarios pueden editar su nombre, cambiar su contraseña y subir su foto de perfil con un **recortador interactivo de encuadre y zoom** (guardada optimizada a `128×128` WebP sin EXIF).
-  - Los responsables/administradores de empresa pueden renombrar su organización y editar nombre, rol, estado o restablecer contraseñas de los miembros de su equipo.
+- **Perfil de Usuario, Recortador de Avatar, Gestión de Equipo y Baja Segura**:
+  - Todos los usuarios pueden editar su nombre, cambiar su contraseña (mínimo 12 caracteres + entropía de Shannon), subir su foto de perfil con un **recortador interactivo de encuadre y zoom** (`128×128` WebP sin EXIF) y **eliminar su cuenta** de forma segura (con confirmación de contraseña + texto `ELIMINAR` y anonimización RGPD).
+  - Los responsables/administradores de empresa pueden renombrar su organización, editar nombre/rol/estado, restablecer contraseñas y **eliminar miembros** del equipo.
+  - Sesiones endurecidas en web: `access_token` solo en memoria, `refresh_token` en cookie **`HttpOnly; SameSite=Strict`** con rotación automática, revocación de sesión en `/logout` e invalidación tras cambio de contraseña.
 - **Recuperación de Contraseña Protegida + Correos Corporativos HTML**:
   - Flujo *«¿Has olvidado tu contraseña?»* con enlace de un solo uso hasheado (SHA-256), caducidad configurable (`PASSWORD_RESET_TOKEN_MINUTES`, 30 min por defecto), límite de frecuencia (`PASSWORD_RESET_COOLDOWN_HOURS`, 24 h por defecto o 168 h semanal) y **exigencia obligatoria de código 2FA/recuperación** si el usuario tiene doble factor activo.
   - Todos los correos del sistema (verificación, recuperación y soporte) comparten una **plantilla HTML corporativa** con escudo de Urraka, encabezado, bloques destacados y pie legal RGPD.
 - **Consola SuperAdmin Zero-Access y Bandeja de Tickets en la App**:
-  - Aislamiento estricto: el Operador (`PLATFORM_ADMIN_EMAILS`) supervisa suscripciones, MRR estimado, uso numérico de recursos y licencias Self-Hosted **sin acceso a auditorías ni evidencias de clientes**.
+  - Aislamiento estricto: el Operador (`PLATFORM_ADMIN_EMAILS`) supervisa suscripciones, MRR estimado, uso numérico de recursos, licencias Self-Hosted y baja de organizaciones **sin acceso a auditorías ni evidencias de clientes**.
   - **Bandeja de Tickets de Soporte integrada**: el perfil Admin puede filtrar tickets (*Abiertos / En curso / Resueltos*) y **responder directamente desde la app**, enviando automáticamente el correo corporativo HTML de Urraka al cliente y dejando el hilo visible en *Ayuda y Soporte*.
 - **Pasarela de Pago (Stripe Checkout + Sandbox), Licencias Ed25519 y RGPD**:
   - Planes (`Free`, `Pro 49 €/mes`, `Enterprise / Self-Hosted 199 €/mes`), licencias firmadas `URK1` (Ed25519), 4 modos de soberanía de datos (`local_agent`, `browser_local`, `byos_s3`, `saas_cloud`), 2FA/TOTP con QR y derechos ARCO-POL completos (Art. 7, 15, 16, 17 y 20 RGPD).
 
 ### 6. Asistente IA **Nerdix** (Híbrido: Motor Integrado + BYOAI Local/Nube + Kit QLoRA)
 - **Motor Experto Integrado**: operativo al instante sin coste ni API Keys.
-- **BYOAI (Local u Online)**: conecta **Google Gemini**, **OpenAI** o IA local (**Ollama / LM Studio**) con API Keys cifradas (**Fernet AES+HMAC**), validación anti-SSRF y **verificación automática de IP dinámica al iniciar sesión**.
+- **BYOAI (Local u Online)**: conecta **Google Gemini**, **OpenAI** o IA local (**Ollama / LM Studio**, con normalización automática de `/v1` y `reasoning_effort=none` para modelos Qwen3) con API Keys cifradas (**Fernet HKDF-SHA256**), validación anti-SSRF con comprobación DNS + `follow_redirects=False` y verificación inteligente al iniciar sesión cuando no está configurada o se usa túnel remoto.
 - **Kit de Entrenamiento Propio (`ml-training/`)**: generador de dataset SFT/DPO anonimizado (`build_compliance_dataset.py`), configuración QLoRA 4-bit (`qlora_config.yaml`) y `Modelfile.ollama` para `nerdix-auditor:7b`.
 
 ### 7. App Android Complementaria en Flutter (`Urraka Field`)
@@ -163,6 +164,7 @@ flutter build apk --release
 ## Documentación Adicional
 - [Manual de Identidad de Marca (Urraka & Nerdix)](docs/BRAND_GUIDELINES.md)
 - [Seguridad y Cumplimiento OWASP](docs/SECURITY.md)
+- [Informe Maestro de Auditoría y Remediación de Seguridad](SECURITY_AUDIT_REPORT.md)
 - [Sistema de Usuarios y Protección de Datos (RGPD/LOPDGDD)](docs/DATA_PROTECTION_RGPD.md)
 - [Soberanía de Datos y Almacenamiento Local/BYOS](docs/SOVEREIGN_STORAGE.md)
 - [Modelo Dual SaaS Demo + Servidor Propio con Control de Suscripción Ed25519](docs/SELF_HOSTED_LICENSING.md)

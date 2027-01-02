@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import hashlib
-from urllib.parse import quote
+from pathlib import Path
+from urllib.parse import quote, urlparse
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import Response
@@ -23,6 +24,7 @@ from app.security import (
     require_write_role,
 )
 from app.storage import (
+    ALLOWED_EXTENSIONS,
     delete_evidence_bytes,
     generate_storage_key,
     read_evidence_bytes,
@@ -30,6 +32,10 @@ from app.storage import (
     store_evidence_bytes,
     validate_upload,
 )
+
+ALLOWED_EXTERNAL_MIMES: set[str] = {mime for mime, _ in ALLOWED_EXTENSIONS.values()} | {
+    "application/octet-stream",
+}
 
 router = APIRouter(prefix="/api/v1/evidences", tags=["Evidencias (Documentos e Imágenes)"])
 
@@ -114,14 +120,47 @@ def register_external_sovereign_evidence(
     control = get_authorized_control(db, control_id, current_user)
     clean_name = sanitize_filename(payload.original_filename)
 
+    # Strict validation of file extension, MIME type & external_ref (H3)
+    ext = Path(clean_name).suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Extensión '{ext or '(sin extensión)'}' no permitida para evidencias externas.",
+        )
+    cleaned_mime = payload.mime_type.strip().lower().split(";")[0].strip()[:120]
+    if cleaned_mime not in ALLOWED_EXTERNAL_MIMES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Tipo MIME '{cleaned_mime}' no permitido en evidencias externas.",
+        )
+    cleaned_ref = payload.external_ref.strip()[:255]
+    if ".." in cleaned_ref or any(ord(ch) < 32 for ch in cleaned_ref):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Referencia externa (external_ref) contiene caracteres no permitidos.",
+        )
+    lower_ref = cleaned_ref.lower()
+    if lower_ref.startswith(("javascript:", "data:", "vbscript:", "file://")):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Esquema de referencia externa bloqueado por seguridad.",
+        )
+    if "://" in cleaned_ref:
+        parsed_ref = urlparse(cleaned_ref)
+        if parsed_ref.scheme not in {"http", "https"} or not parsed_ref.hostname:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Si external_ref es una URL, debe usar http:// o https:// con un host válido.",
+            )
+
     evidence = Evidence(
         audit_control_id=control.id,
         uploaded_by_id=current_user.id,
         original_filename=clean_name,
         stored_key=generate_storage_key(".ext"),
         storage_backend=payload.storage_backend,
-        external_ref=payload.external_ref.strip()[:255],
-        mime_type=payload.mime_type.strip()[:120],
+        external_ref=cleaned_ref,
+        mime_type=cleaned_mime,
         file_kind=payload.file_kind,
         size_bytes=payload.size_bytes,
         sha256_hash=payload.sha256_hash.lower(),

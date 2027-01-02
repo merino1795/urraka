@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 from functools import lru_cache
 from typing import Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+logger = logging.getLogger("urraka.config")
 
 DEFAULT_DEV_SECRET = "dev-only-change-me-in-production-use-64-random-chars"
 
@@ -45,12 +47,17 @@ class Settings(BaseSettings):
     license_server_url: str = ""
 
     secret_key: str = Field(default=DEFAULT_DEV_SECRET, min_length=32)
-    jwt_algorithm: str = "HS256"
+    # Optional independent key for Fernet encryption (API keys, 2FA secrets, S3 creds).
+    # When unset, derived via HKDF-SHA256 with domain separation from secret_key.
+    fernet_secret_key: str = ""
+    jwt_algorithm: Literal["HS256"] = "HS256"
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
 
     database_url: str = "sqlite:///./urraka.db"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000"
+    # Trusted reverse-proxy IPs/CIDRs allowed to supply X-Forwarded-For (Render, Docker, localhost)
+    trusted_proxies: str = "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
 
     storage_backend: Literal["database", "local", "s3"] = "database"
     local_storage_dir: str = "./local_uploads"
@@ -109,11 +116,19 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
-        # Block DEFAULT_DEV_SECRET in production AND self_hosted modes
-        if self.app_env in {"production", "self_hosted"}:
+        # Block DEFAULT_DEV_SECRET in production AND self_hosted modes (C2)
+        strict_mode = self.app_env == "production" or (
+            self.deployment_mode == "self_hosted" and self.app_env != "test"
+        )
+        if strict_mode:
             if self.secret_key == DEFAULT_DEV_SECRET or len(self.secret_key) < 32:
                 raise ValueError(
-                    "SECRET_KEY debe configurarse con al menos 32 caracteres aleatorios en producción."
+                    "SECRET_KEY debe configurarse con al menos 32 caracteres aleatorios en producción o self-hosted."
+                )
+            raw_origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+            if "*" in raw_origins:
+                raise ValueError(
+                    "CORS_ORIGINS no puede contener '*' en producción; especifica los orígenes permitidos explícitamente."
                 )
             if self.storage_backend == "s3":
                 required = (
@@ -126,6 +141,11 @@ class Settings(BaseSettings):
                     raise ValueError(
                         "Faltan variables S3_* obligatorias cuando STORAGE_BACKEND=s3."
                     )
+            if not self.smtp_host or not self.smtp_password:
+                logger.warning(
+                    "SMTP_HOST o SMTP_PASSWORD no están configurados en producción: "
+                    "los correos de seguridad (verificación, recuperación y alertas 2FA) funcionarán en modo simulado."
+                )
         return self
 
 

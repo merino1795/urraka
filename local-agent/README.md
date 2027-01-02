@@ -3,7 +3,7 @@
 Agente ligero y soberano diseñado para ejecutarse **en el propio ordenador o servidor privado del cliente**, garantizando **cero fugas de datos hacia la nube**:
 
 - Almacena documentos e imágenes de evidencias únicamente en tu disco local (`./sovereign_vault`), validando *magic bytes* y calculando **SHA-256**.
-- Ejecuta el **escáner streaming O(1) RAM de archivos masivos (+55.000 páginas, hasta 1 GB)** directamente en tu máquina y devuelve al SaaS únicamente un **resumen anonimizado (sin PII)**.
+- Ejecuta el **escáner streaming O(1) RAM de archivos masivos (+55.000 páginas, hasta 20 GB en disco)** y el **auditor local de configuraciones de servidor (`POST /defensive/scan-configs`)** censurando contraseñas y PII antes de salir de tu máquina.
 - Protegido opcionalmente mediante token de emparejamiento (`URRAKA_AGENT_TOKEN`) y CORS restringido.
 
 ## Arranque en 1 comando

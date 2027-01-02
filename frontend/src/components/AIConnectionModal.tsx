@@ -92,7 +92,61 @@ Reglas obligatorias:
     }
   };
 
+  const validateEndpointUrl = (rawUrl: string, targetMode: AIMode, targetProvider: AIProviderType): string | null => {
+    if (targetMode === 'builtin' || targetProvider === 'builtin' || targetProvider === 'gemini' || targetProvider === 'openai') {
+      return null;
+    }
+    const trimmed = rawUrl.trim();
+    if (!trimmed) {
+      return 'Introduce la URL del servidor de IA antes de continuar.';
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      return 'La URL del servidor de IA no tiene un formato válido (ej. https://... o http://127.0.0.1:11434).';
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return 'Solo se permiten protocolos http:// o https://.';
+    }
+    if (targetMode === 'online' && parsed.protocol !== 'https:') {
+      return 'Los proveedores de IA online deben usar obligatoriamente HTTPS (https://).';
+    }
+    if (parsed.username || parsed.password) {
+      return 'No incluyas credenciales en la URL; utiliza el campo API Key.';
+    }
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    const blockedHosts = new Set([
+      '169.254.169.254',
+      'metadata.google.internal',
+      'metadata.goog',
+      '100.100.100.200',
+      '169.254.170.2',
+      '0.0.0.0',
+      '::',
+    ]);
+    if (blockedHosts.has(host) || host.endsWith('.internal') || host.startsWith('169.254.')) {
+      return 'Destino bloqueado por protección anti-SSRF (metadatos cloud / link-local).';
+    }
+    if (
+      targetMode === 'online' &&
+      (host === 'localhost' ||
+        host === '127.0.0.1' ||
+        host === '::1' ||
+        /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(host))
+    ) {
+      return 'Los proveedores de IA online no pueden apuntar a localhost ni IPs privadas.';
+    }
+    return null;
+  };
+
   const handleTest = async () => {
+    const validationErr = validateEndpointUrl(endpointUrl, mode, provider);
+    if (validationErr) {
+      setError(validationErr);
+      setTestResult(null);
+      return;
+    }
     setTesting(true);
     setError('');
     setTestResult(null);
@@ -116,6 +170,11 @@ Reglas obligatorias:
   };
 
   const handleSave = async () => {
+    const validationErr = validateEndpointUrl(endpointUrl, mode, provider);
+    if (validationErr) {
+      setError(validationErr);
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -213,7 +272,7 @@ Reglas obligatorias:
                 <ol className="list-decimal list-inside space-y-1.5 text-slate-300 leading-relaxed">
                   <li>
                     Descarga e instala Ollama gratis desde{' '}
-                    <a href="https://ollama.com/download" target="_blank" rel="noreferrer" className="text-cyan-400 underline inline-flex items-center gap-0.5">
+                    <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer" className="text-cyan-400 underline inline-flex items-center gap-0.5">
                       ollama.com/download <ExternalLink className="w-3 h-3" />
                     </a>
                     .
@@ -240,7 +299,7 @@ Reglas obligatorias:
                 <ol className="list-decimal list-inside space-y-1.5 text-slate-300 leading-relaxed">
                   <li>
                     Descarga LM Studio desde{' '}
-                    <a href="https://lmstudio.ai" target="_blank" rel="noreferrer" className="text-cyan-400 underline inline-flex items-center gap-0.5">
+                    <a href="https://lmstudio.ai" target="_blank" rel="noopener noreferrer" className="text-cyan-400 underline inline-flex items-center gap-0.5">
                       lmstudio.ai <ExternalLink className="w-3 h-3" />
                     </a>{' '}
                     y busca un modelo (ej. <em>Qwen2.5-7B-Instruct GGUF</em>).
@@ -256,7 +315,7 @@ Reglas obligatorias:
                 <ol className="list-decimal list-inside space-y-1.5 text-slate-300 leading-relaxed">
                   <li>
                     Entra en Google AI Studio:{' '}
-                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="text-cyan-400 underline inline-flex items-center gap-0.5">
+                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="text-cyan-400 underline inline-flex items-center gap-0.5">
                       aistudio.google.com/apikey <ExternalLink className="w-3 h-3" />
                     </a>{' '}
                     con tu cuenta de Google.
@@ -271,14 +330,14 @@ Reglas obligatorias:
                 <ol className="list-decimal list-inside space-y-1.5 text-slate-300 leading-relaxed">
                   <li>
                     <strong>OpenAI:</strong> crea tu clave en{' '}
-                    <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer" className="text-cyan-400 underline inline-flex items-center gap-0.5">
+                    <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer" className="text-cyan-400 underline inline-flex items-center gap-0.5">
                       platform.openai.com/api-keys <ExternalLink className="w-3 h-3" />
                     </a>{' '}
                     y elige <strong>IA Online → OpenAI</strong> (modelo <code className="text-cyan-300">gpt-4o-mini</code>).
                   </li>
                   <li>
                     <strong>Groq (opción gratuita muy rápida):</strong> entra en{' '}
-                    <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" className="text-cyan-400 underline inline-flex items-center gap-0.5">
+                    <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" className="text-cyan-400 underline inline-flex items-center gap-0.5">
                       console.groq.com/keys <ExternalLink className="w-3 h-3" />
                     </a>
                     , selecciona <strong>Compatible OpenAI</strong>, pon endpoint <code className="text-cyan-300">https://api.groq.com/openai/v1</code> y modelo <code className="text-cyan-300">llama-3.3-70b-versatile</code>.

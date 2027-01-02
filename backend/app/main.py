@@ -135,7 +135,7 @@ def create_app() -> FastAPI:
                 "http://localhost:8787 http://127.0.0.1:8787; "
                 "frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
             )
-        if settings.app_env == "production":
+        if settings.app_env == "production" or settings.deployment_mode == "self_hosted":
             response.headers.setdefault(
                 "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
             )

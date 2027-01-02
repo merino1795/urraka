@@ -998,7 +998,7 @@ export const SaaSWorkspaceTab: React.FC<Props> = ({
                   className="field-input w-full px-3 py-2 rounded-xl"
                 />
                 <p className="text-[11px] text-slate-500">
-                  Mínimo 10 caracteres con mayúsculas, minúsculas, número y símbolo.
+                  Mínimo 12 caracteres con mayúsculas, minúsculas, número y símbolo.
                 </p>
               </div>
             </div>

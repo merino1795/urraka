@@ -25,6 +25,8 @@ services:
         value: https://urraka-saas.onrender.com
       - key: SECRET_KEY
         generateValue: true
+      - key: FERNET_SECRET_KEY
+        generateValue: true
       - key: LICENSE_SIGNING_PRIVATE_KEY
         value: "" # Opcional: si se deja vacío, Urraka deriva automáticamente el par Ed25519 desde SECRET_KEY
       - key: DATABASE_URL

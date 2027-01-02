@@ -13,7 +13,7 @@ class UserRegister(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=120)
     organization: str = Field(default="", max_length=160)
-    password: str = Field(min_length=10, max_length=128)
+    password: str = Field(min_length=12, max_length=128)
 
 
 class UserLogin(BaseModel):
@@ -22,12 +22,12 @@ class UserLogin(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str = Field(min_length=16)
+    refresh_token: str = Field(default="", max_length=2048)
 
 
 class PasswordChangeRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
-    new_password: str = Field(min_length=10, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -53,7 +53,7 @@ class ResetTokenInspectResponse(BaseModel):
 
 class ResetPasswordConfirmRequest(BaseModel):
     token: str = Field(min_length=16, max_length=256)
-    new_password: str = Field(min_length=10, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
     mfa_code: str = Field(default="", max_length=16)
 
 
@@ -149,14 +149,14 @@ class TenantMemberCreate(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=120)
     role: MemberRole = "auditor"
-    password: str = Field(min_length=10, max_length=128)
+    password: str = Field(min_length=12, max_length=128)
 
 
 class TenantMemberUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     role: MemberRole | None = None
     is_active: bool | None = None
-    new_password: str | None = Field(default=None, min_length=10, max_length=128)
+    new_password: str | None = Field(default=None, min_length=12, max_length=128)
 
 
 class TokenPair(BaseModel):
@@ -233,10 +233,10 @@ class ExternalEvidenceRegister(BaseModel):
     storage_backend: Literal["local_agent", "browser_local"]
     external_ref: str = Field(min_length=1, max_length=255)
     original_filename: str = Field(min_length=1, max_length=255)
-    mime_type: str = Field(min_length=3, max_length=120)
+    mime_type: str = Field(min_length=3, max_length=120, pattern=r"^[a-zA-Z0-9.+_-]+/[a-zA-Z0-9.+_-]+$")
     file_kind: Literal["image", "document"]
     size_bytes: int = Field(ge=1)
-    sha256_hash: str = Field(min_length=64, max_length=64)
+    sha256_hash: str = Field(min_length=64, max_length=64, pattern=r"^[a-fA-F0-9]{64}$")
     title: str = Field(default="", max_length=180)
     notes: str = Field(default="", max_length=4000)
     source: Literal["web", "mobile"] = "web"

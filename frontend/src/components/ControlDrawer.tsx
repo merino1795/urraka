@@ -67,18 +67,23 @@ export const ControlDrawer: React.FC<Props> = ({
 
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [integrityMap, setIntegrityMap] = useState<Record<string, boolean>>({});
+  const [lastSyncedVersion, setLastSyncedVersion] = useState<string>(`${control.id}:${control.updated_at}`);
 
   useEffect(() => {
-    setStatus(control.status);
-    setMaturity(control.maturity_level);
-    setResponsible(control.responsible);
-    setFieldNotes(control.field_notes);
-    setFindings(control.findings);
-    setRecommendations(control.recommendations);
-    setAiProviderMsg('');
-    setUploadError('');
-    setError('');
-  }, [control]);
+    const incomingVersion = `${control.id}:${control.updated_at}`;
+    if (incomingVersion !== lastSyncedVersion) {
+      setStatus(control.status);
+      setMaturity(control.maturity_level);
+      setResponsible(control.responsible);
+      setFieldNotes(control.field_notes);
+      setFindings(control.findings);
+      setRecommendations(control.recommendations);
+      setAiProviderMsg('');
+      setUploadError('');
+      setError('');
+      setLastSyncedVersion(incomingVersion);
+    }
+  }, [control, lastSyncedVersion]);
 
   useEffect(() => {
     let active = true;

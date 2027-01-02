@@ -18,12 +18,13 @@ Cuando un cliente contrata la versión **Enterprise / On-Premise**, despliega el
 ```bash
 cd deploy/self-hosted
 cp .env.selfhosted.example .env
-# Rellenar LICENSE_PUBLIC_KEY y LICENSE_KEY entregados por Urraka
+# Rellenar SECRET_KEY, FERNET_SECRET_KEY (recomendado), CORS_ORIGINS explícito, LICENSE_PUBLIC_KEY y LICENSE_KEY
 docker compose -f docker-compose.selfhosted.yml up -d
 # Con IA local Ollama en el mismo servidor privado:
 docker compose -f docker-compose.selfhosted.yml --profile with-local-ai up -d
 ```
 - **100% de privacidad real**: PostgreSQL, evidencias, volcados de +55.000 páginas e IA local corren exclusivamente en la red del cliente.
+- **Guardrails obligatorios en Self-Hosted**: la aplicación bloquea el arranque si `SECRET_KEY` conserva el valor de desarrollo o si `CORS_ORIGINS` incluye `*`, y activa automáticamente HSTS (`Strict-Transport-Security`).
 
 ---
 
@@ -35,7 +36,7 @@ docker compose -f docker-compose.selfhosted.yml --profile with-local-ai up -d
 - Si un cliente intenta modificar la fecha de expiración o el límite de usuarios, la verificación criptográfica con la **Clave Pública** falla inmediatamente.
 
 ### Capa 2 — Heartbeat Online + Revocación Remota + Resiliencia Offline
-- La instancia del cliente llama periódicamente a `POST https://tu-saas.onrender.com/api/v1/licensing/verify` enviando **únicamente** su `license_token` y versión (cero datos de auditorías ni PII!).
+- La instancia del cliente llama periódicamente a `POST https://urraka-saas-zxqi.onrender.com/api/v1/licensing/verify` enviando **únicamente** su `license_token` y versión (cero datos de auditorías ni PII!).
 - Si canceláis o **revocáis** una licencia desde vuestro panel SaaS (`POST /api/v1/licensing/{id}/revoke`), la instancia del cliente queda bloqueada al siguiente chequeo.
 - Si hay un corte puntual de internet, la firma Ed25519 sigue validando localmente hasta `expires_at + grace_days` para no interrumpir operaciones críticas.
 

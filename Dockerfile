@@ -33,4 +33,4 @@ USER appuser
 WORKDIR /app/backend
 EXPOSE 8000
 
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --h11-max-incomplete-event-size 16384 --limit-concurrency 200"]

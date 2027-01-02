@@ -34,16 +34,23 @@ services:
       APP_ENV: production
       DEPLOYMENT_MODE: self_hosted
       SECRET_KEY: ${SECRET_KEY:?Genera una SECRET_KEY aleatoria de >=32 chars}
+      FERNET_SECRET_KEY: ${FERNET_SECRET_KEY:-}
       DATABASE_URL: postgresql+psycopg://urraka:${POSTGRES_PASSWORD}@postgres:5432/urraka
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Configura CORS_ORIGINS explícitamente (ej. https://urraka.miempresa.local)}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
       STORAGE_BACKEND: local
       LOCAL_STORAGE_DIR: /data/evidences
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
       MAX_LARGE_ANALYSIS_MB: ${MAX_LARGE_ANALYSIS_MB:-1024}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-no-reply@urraka.app}
       # Control criptográfico de suscripción (clave pública del proveedor + licencia firmada)
       LICENSE_PUBLIC_KEY: ${LICENSE_PUBLIC_KEY:?Pega aquí la clave pública Ed25519 de Urraka}
       LICENSE_KEY: ${LICENSE_KEY:-}
-      LICENSE_SERVER_URL: ${LICENSE_SERVER_URL:-https://urraka-saas.onrender.com}
+      LICENSE_SERVER_URL: ${LICENSE_SERVER_URL:-https://urraka-saas-zxqi.onrender.com}
     volumes:
       - evidence_vault:/data/evidences
 
