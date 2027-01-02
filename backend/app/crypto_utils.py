@@ -30,6 +30,12 @@ def _fernet() -> Fernet:
     return Fernet(base64.urlsafe_b64encode(key_bytes))
 
 
+def _legacy_fernet() -> Fernet:
+    """Backwards-compatible key derivation for secrets encrypted before the Fernet salt migration."""
+    key_bytes = hashlib.sha256(get_settings().secret_key.encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(key_bytes))
+
+
 def encrypt_secret(plaintext: str) -> str:
     if not plaintext:
         return ""
@@ -39,10 +45,14 @@ def encrypt_secret(plaintext: str) -> str:
 def decrypt_secret(ciphertext: str) -> str:
     if not ciphertext:
         return ""
+    raw = ciphertext.encode("ascii")
     try:
-        return _fernet().decrypt(ciphertext.encode("ascii")).decode("utf-8")
+        return _fernet().decrypt(raw).decode("utf-8")
     except Exception:
-        return ""
+        try:
+            return _legacy_fernet().decrypt(raw).decode("utf-8")
+        except Exception:
+            return ""
 
 
 def mask_api_key(key: str) -> str:

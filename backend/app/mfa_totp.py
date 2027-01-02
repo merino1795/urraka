@@ -34,7 +34,7 @@ def current_totp_code(secret_b32: str, interval: int = 30) -> str:
     return _totp_at(secret_b32, int(time.time() // interval))
 
 
-def verify_totp_code(secret_b32: str, code: str, *, interval: int = 30, window: int = 1) -> bool:
+def verify_totp_code(secret_b32: str, code: str, *, interval: int = 30, window: int = 2) -> bool:
     cleaned = "".join(ch for ch in (code or "") if ch.isdigit())
     if len(cleaned) != 6:
         return False
